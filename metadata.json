@@ -1,0 +1,6 @@
+{
+  "name": "QuestionTube",
+  "description": "Ask, answer, and earn rewards with community-powered quizzes backed by Supabase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

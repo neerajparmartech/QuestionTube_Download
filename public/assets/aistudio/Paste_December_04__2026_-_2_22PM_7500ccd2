@@ -1,0 +1,1390 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from './Supabase.js';
+import { signUp, logIn, logOut } from './auth.js';
+import {
+  View, Text, ScrollView, TouchableOpacity, TextInput,
+  StyleSheet, StatusBar, SafeAreaView, Alert
+} from 'react-native';
+
+const COLORS = {
+  bg: '#F5F7FB',
+  white: '#FFFFFF',
+  dark: '#172033',
+  muted: '#8992A5',
+  primary: '#6558E8',
+  light: '#EFEDFF',
+  green: '#159B69',
+  red: '#E05252',
+  border: '#E9ECF3',
+  yellow: '#F5A623',
+};
+
+const initialQuestions = [
+  {
+    id: 1,
+    creator: 'Knowledge Hub',
+    username: '@knowledgehub',
+    category: 'Science',
+    time: '2 hours ago',
+    question: 'Which planet is known as the Red Planet?',
+    options: ['Venus', 'Mars', 'Jupiter', 'Mercury'],
+    correct: 1,
+    explanation: 'Mars appears red because of iron oxide on its surface.',
+    likes: 248,
+    answers: 1240,
+    comments: ['Great question!', 'Mars is my favourite planet.'],
+    liked: false,
+    answered: false,
+  },
+  {
+    id: 2,
+    creator: 'World Explorer',
+    username: '@worldexplorer',
+    category: 'Geography',
+    time: '4 hours ago',
+    question: 'Which is the largest ocean in the world?',
+    options: ['Atlantic Ocean', 'Indian Ocean', 'Pacific Ocean', 'Arctic Ocean'],
+    correct: 2,
+    explanation: 'The Pacific Ocean is the largest and deepest ocean on Earth.',
+    likes: 186,
+    answers: 890,
+    comments: ['Very interesting!'],
+    liked: false,
+    answered: false,
+  },
+  {
+    id: 3,
+    creator: 'Tech Master',
+    username: '@techmaster',
+    category: 'Technology',
+    time: 'Yesterday',
+    question: 'What does CPU stand for?',
+    options: [
+      'Central Processing Unit',
+      'Computer Personal Unit',
+      'Central Program Utility',
+      'Control Processing User',
+    ],
+    correct: 0,
+    explanation: 'CPU stands for Central Processing Unit.',
+    likes: 312,
+    answers: 2100,
+    comments: ['Easy one!'],
+    liked: false,
+    answered: false,
+  },
+];
+
+const categories = ['All', 'Science', 'Technology', 'Geography', 'History'];
+
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState('login');
+  const [authUsername, setAuthUsername] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authConfirm, setAuthConfirm] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) Alert.alert('Session error', error.message);
+      if (mounted) {
+        setSession(data?.session ?? null);
+        setAuthLoading(false);
+      }
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setAuthLoading(false);
+    });
+    return () => {
+      mounted = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  const submitAuth = async () => {
+    if (authBusy) return;
+    setAuthBusy(true);
+    try {
+      if (authMode === 'signup') {
+        await signUp(authUsername, authPassword, authConfirm);
+        Alert.alert('Account created', 'Your QuestionTube account is ready.');
+      } else {
+        await logIn(authUsername, authPassword);
+      }
+    } catch (error) {
+      Alert.alert('Account error', error?.message || 'Please try again.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logOut();
+      setTab('Home');
+    } catch (error) {
+      Alert.alert('Logout error', error?.message || 'Please try again.');
+    }
+  };
+
+  const [tab, setTab] = useState('Home');
+  const [questions, setQuestions] = useState(initialQuestions);
+  
+
+  setQuestions(formattedQuestions);
+};
+  const [category, setCategory] = useState('All');
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState({});
+  const [commentBox, setCommentBox] = useState(null);
+  const [commentText, setCommentText] = useState('');
+  const [newQuestion, setNewQuestion] = useState('');
+  const [newExplanation, setNewExplanation] = useState('');
+  const [newOptions, setNewOptions] = useState(['', '', '', '']);
+  const [newCorrect, setNewCorrect] = useState(0);
+  const [newCategory, setNewCategory] = useState('General');
+  const [notifications] = useState([
+    { title: 'Welcome to QuestionTube!', body: 'Your knowledge journey starts here.', time: 'Just now' },
+    { title: 'Creator community', body: 'Create questions and build your audience.', time: 'Today' },
+    { title: 'Your profile', body: 'Complete your profile to get discovered.', time: 'Today' },
+  ]);
+
+  const updateQuestion = (id, changes) => {
+    setQuestions(old => old.map(q => q.id === id ? { ...q, ...changes } : q));
+  };
+
+  const answerQuestion = (q, index) => {
+    if (selected[q.id] !== undefined) return;
+    setSelected(old => ({ ...old, [q.id]: index }));
+    updateQuestion(q.id, { answered: true, answers: q.answers + 1 });
+  };
+
+  const toggleLike = q => {
+    updateQuestion(q.id, {
+      liked: !q.liked,
+      likes: q.liked ? q.likes - 1 : q.likes + 1,
+    });
+  };
+
+  const addComment = id => {
+    if (!commentText.trim()) return;
+    const q = questions.find(item => item.id === id);
+    updateQuestion(id, { comments: [...q.comments, commentText.trim()] });
+    setCommentText('');
+  };
+
+  const publishQuestion = async () => {
+  const cleanQuestion = newQuestion.trim().replace(/\s+/g, ' ');
+  const cleanExplanation = newExplanation.trim().replace(/\s+/g, ' ');
+
+  if (!cleanQuestion || !cleanExplanation || newOptions.some(o => !o.trim())) {
+    Alert.alert(
+      'Missing information',
+      'Please enter the question, explanation and all four options.'
+    );
+    return;
+  }
+
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    Alert.alert('Login required', 'Please login again.');
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from('questions')
+    .insert({
+      user_id: user.id,
+      question: cleanQuestion,
+      option_a: newOptions[0].trim(),
+      option_b: newOptions[1].trim(),
+      option_c: newOptions[2].trim(),
+      option_d: newOptions[3].trim(),
+      correct_option: newCorrect,
+      explanation: cleanExplanation,
+      category: newCategory,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    Alert.alert('Unable to publish', error.message);
+    return;
+  }
+
+  const item = {
+    id: data.id,
+    creator: 'You',
+    username: '@you',
+    category: data.category,
+    time: 'Just now',
+    question: data.question,
+    options: [
+      data.option_a,
+      data.option_b,
+      data.option_c,
+      data.option_d,
+    ],
+    correct: data.correct_option,
+    explanation: data.explanation,
+    likes: 0,
+    answers: 0,
+    comments: [],
+    liked: false,
+    answered: false,
+  };
+
+  setQuestions(old => [item, ...old]);
+  setNewQuestion('');
+  setNewExplanation('');
+  setNewOptions(['', '', '', '']);
+  setNewCorrect(0);
+  setTab('Home');
+
+  Alert.alert('Published!', 'Your question has been saved.');
+};
+
+
+
+  const Header = () => (
+    <View style={styles.header}>
+      <View>
+        <Text style={styles.logo}>Question<Text style={{ color: COLORS.primary }}>Tube</Text></Text>
+        <Text style={styles.tagline}>Ask. Answer. Earn.</Text>
+      </View>
+      <TouchableOpacity style={styles.avatar} onPress={() => setTab('Profile')}>
+        <Text style={styles.avatarText}>Q</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const AdBanner = () => (
+    <View style={styles.adBox}>
+      <View style={styles.adTop}>
+        <Text style={styles.adLabel}>ADVERTISEMENT</Text>
+        <Text style={styles.adTag}>Sponsored</Text>
+      </View>
+      <View style={styles.adContent}>
+        <View style={styles.adIcon}><Text style={{ fontSize: 23 }}>✦</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.adTitle}>Your advertisement here</Text>
+          <Text style={styles.adSub}>Adsterra banner placement</Text>
+        </View>
+        <Text style={styles.adArrow}>›</Text>
+      </View>
+    </View>
+  );  const QuestionCard = ({ q }) => {
+    const answer = selected[q.id];
+    const hasAnswered = answer !== undefined;
+
+    return (
+      <View style={styles.card}>
+        <View style={styles.creatorRow}>
+          <View style={styles.creatorAvatar}>
+            <Text style={styles.creatorAvatarText}>{q.creator.charAt(0)}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.creatorName}>{q.creator}</Text>
+            <Text style={styles.creatorMeta}>{q.username} · {q.time}</Text>
+          </View>
+          <View style={styles.categoryBadge}>
+            <Text style={styles.categoryText}>{q.category}</Text>
+          </View>
+        </View>
+
+        <Text style={styles.questionText}>{q.question}</Text>
+        <Text style={styles.chooseText}>CHOOSE YOUR ANSWER</Text>
+
+        {q.options.map((option, index) => {
+          const isSelected = answer === index;
+          const isCorrect = q.correct === index;
+          let optionStyle = styles.option;
+          let optionTextStyle = styles.optionText;
+
+          if (hasAnswered && isCorrect) {
+            optionStyle = [styles.option, styles.correctOption];
+            optionTextStyle = [styles.optionText, { color: COLORS.green }];
+          } else if (hasAnswered && isSelected && !isCorrect) {
+            optionStyle = [styles.option, styles.wrongOption];
+            optionTextStyle = [styles.optionText, { color: COLORS.red }];
+          }
+
+          return (
+            <TouchableOpacity
+              key={index}
+              style={optionStyle}
+              activeOpacity={0.8}
+              onPress={() => answerQuestion(q, index)}
+              disabled={hasAnswered}
+            >
+              <View style={styles.optionLetter}>
+                <Text style={styles.optionLetterText}>{String.fromCharCode(65 + index)}</Text>
+              </View>
+              <Text style={[styles.optionText, optionTextStyle]}>{option}</Text>
+              {hasAnswered && isCorrect && <Text style={{ color: COLORS.green }}>✓</Text>}
+              {hasAnswered && isSelected && !isCorrect && <Text style={{ color: COLORS.red }}>✕</Text>}
+            </TouchableOpacity>
+          );
+        })}
+
+        {hasAnswered && (
+          <View style={answer === q.correct ? styles.correctFeedback : styles.wrongFeedback}>
+            <Text style={{ fontWeight: '800', color: answer === q.correct ? COLORS.green : COLORS.red }}>
+              {answer === q.correct ? '✓ Correct answer!' : '✕ Not quite right'}
+            </Text>
+            <Text style={styles.explanation}>{q.explanation}</Text>
+          </View>
+        )}
+
+        <View style={styles.statsRow}>
+          <Text style={styles.statsText}>◉ {q.answers.toLocaleString()} answers</Text>
+          <Text style={styles.statsText}>♡ {q.likes.toLocaleString()} likes</Text>
+        </View>
+
+        <View style={styles.actionRow}>
+          <TouchableOpacity style={styles.actionButton} onPress={() => toggleLike(q)}>
+            <Text style={[styles.actionText, q.liked && { color: COLORS.primary }]}>
+              {q.liked ? '♥ Liked' : '♡ Like'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionButton} onPress={() => setCommentBox(commentBox === q.id ? null : q.id)}>
+            <Text style={styles.actionText}>▤ Comment</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionButton} onPress={() => Alert.alert('Share question', 'QuestionTube sharing will be connected in the next version.')}>
+            <Text style={styles.actionText}>↗ Share</Text>
+          </TouchableOpacity>
+        </View>
+
+        {commentBox === q.id && (
+          <View style={styles.commentsArea}>
+            {q.comments.map((c, i) => (
+              <Text key={i} style={styles.commentText}>💬 {c}</Text>
+            ))}
+            <View style={styles.commentInputRow}>
+              <TextInput
+  style={styles.commentInput}
+  placeholder="Write a comment..."
+  placeholderTextColor={COLORS.muted}
+  value={commentText}
+  onChangeText={setCommentText}
+/>
+              <TouchableOpacity style={styles.sendButton} onPress={() => addComment(q.id)}>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>Send</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  const HomeScreen = () => (
+    <>
+      <View style={styles.welcomeBox}>
+        <Text style={styles.welcomeTitle}>Your daily dose of knowledge ✨</Text>
+        <Text style={styles.welcomeSub}>Answer questions, grow your knowledge and earn rewards.</Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
+        {categories.map(c => (
+          <TouchableOpacity
+            key={c}
+            style={[styles.filterChip, category === c && styles.filterActive]}
+            onPress={() => setCategory(c)}
+          >
+            <Text style={[styles.filterText, category === c && styles.filterTextActive]}>{c}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+      {questions
+        .filter(q => category === 'All' || q.category === category)
+        .map((q, i) => (
+          <React.Fragment key={q.id}>
+            <QuestionCard q={q} />
+            { <AdBanner />}
+          </React.Fragment>
+        ))}
+      {questions.length === 0 && <Text style={styles.emptyText}>No questions yet. Create the first one!</Text>}
+    </>
+  );
+
+  const CreateScreen = React.useCallback(() => (
+  <View style={styles.card}>
+    <Text style={styles.screenTitle}>Create a question</Text>
+    <Text style={styles.screenSubtitle}>
+      Share your knowledge with the community.
+    </Text>
+
+    <Text style={styles.fieldLabel}>YOUR QUESTION</Text>
+
+    <TextInput
+      style={[styles.field, styles.questionField]}
+      placeholder="Type your question here..."
+      placeholderTextColor={COLORS.muted}
+      multiline
+      value={newQuestion}
+      onChangeText={setNewQuestion}
+    />
+
+    <Text style={styles.fieldLabel}>EXPLANATION</Text>
+
+    <TextInput
+      style={[styles.field, styles.questionField]}
+      placeholder="Explain the correct answer..."
+      placeholderTextColor={COLORS.muted}
+      multiline
+      value={newExplanation}
+      onChangeText={setNewExplanation}
+    />
+
+      <Text style={styles.fieldLabel}>FOUR ANSWER OPTIONS</Text>
+      {newOptions.map((o, i) => (
+        <View key={i} style={styles.createOptionRow}>
+          <TouchableOpacity
+            style={[styles.correctPicker, newCorrect === i && styles.correctPickerActive]}
+            onPress={() => setNewCorrect(i)}
+          >
+            <Text style={{ color: newCorrect === i ? '#fff' : COLORS.muted, fontWeight: '800' }}>
+              {String.fromCharCode(65 + i)}
+            </Text>
+          </TouchableOpacity>
+          <TextInput
+            style={[styles.field, { flex: 1, marginBottom: 0 }]}
+            placeholder={`Option ${String.fromCharCode(65 + i)}`}
+            placeholderTextColor={COLORS.muted}
+            value={o}
+            onChangeText={value => setNewOptions(old => old.map((x, j) => j === i ? value : x))}
+          />
+        </View>
+      ))}
+      <Text style={styles.helperText}>Tap A, B, C or D to mark the correct answer.</Text>
+
+      <Text style={styles.fieldLabel}>CATEGORY</Text>
+      <View style={styles.categoryChoices}>
+        {['General', 'Science', 'Technology', 'Geography', 'History'].map(c => (
+          <TouchableOpacity
+            key={c}
+            style={[styles.filterChip, newCategory === c && styles.filterActive]}
+            onPress={() => setNewCategory(c)}
+          >
+            <Text style={[styles.filterText, newCategory === c && styles.filterTextActive]}>{c}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <TouchableOpacity style={styles.primaryButton} onPress={publishQuestion}>
+        <Text style={styles.primaryButtonText}>＋ Publish Question</Text>
+      </TouchableOpacity>
+    </View>
+  ),);
+    const ExploreScreen = () => {
+    const filtered = questions.filter(q =>
+      q.question.toLowerCase().includes(search.toLowerCase()) ||
+      q.category.toLowerCase().includes(search.toLowerCase()) ||
+      q.creator.toLowerCase().includes(search.toLowerCase())
+    );
+
+    return (
+      <View>
+        <Text style={styles.screenTitle}>Explore</Text>
+        <Text style={styles.screenSubtitle}>Discover interesting questions.</Text>
+        <TextInput
+          style={styles.field}
+          placeholder="Search questions or categories..."
+          placeholderTextColor={COLORS.muted}
+          value={search}
+          onChangeText={setSearch}
+        />
+        {filtered.map((q, i) => (
+          <React.Fragment key={q.id}>
+            <QuestionCard q={q} />
+            {<AdBanner />}
+          </React.Fragment>
+        ))}
+        {filtered.length === 0 && (
+          <Text style={styles.emptyText}>No matching questions found.</Text>
+        )}
+      </View>
+    );
+  };
+
+  const NotificationsScreen = () => (
+    <View>
+      <Text style={styles.screenTitle}>Notifications</Text>
+      <Text style={styles.screenSubtitle}>Stay updated with QuestionTube.</Text>
+      {notifications.map((n, i) => (
+        <View key={i} style={styles.notificationCard}>
+          <View style={styles.notificationIcon}>
+            <Text style={{ fontSize: 20 }}>🔔</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.notificationTitle}>{n.title}</Text>
+            <Text style={styles.notificationBody}>{n.body}</Text>
+            <Text style={styles.notificationTime}>{n.time}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+
+  const ProfileScreen = () => (
+    <View>
+      <View style={styles.profileCard}>
+        <View style={styles.bigAvatar}>
+          <Text style={styles.bigAvatarText}>
+            {(session.user.email?.split('@')[0] || 'U').charAt(0).toUpperCase()}
+          </Text>
+        </View>
+        <Text style={styles.profileName}>
+          {session.user.email?.split('@')[0] || 'User'}
+        </Text>
+        <Text style={styles.profileHandle}>
+          @{session.user.email?.split('@')[0] || 'user'}
+        </Text>
+        <Text style={styles.profileBio}>Learning, sharing and growing every day ✨</Text>
+        <View style={styles.profileStats}>
+          <View style={styles.profileStat}>
+            <Text style={styles.profileStatNumber}>
+              {questions.filter(q => q.creator === 'You').length}
+            </Text>
+            <Text style={styles.profileStatLabel}>Questions</Text>
+          </View>
+          <View style={styles.profileStat}>
+            <Text style={styles.profileStatNumber}>
+              {Object.keys(selected).length}
+            </Text>
+            <Text style={styles.profileStatLabel}>Answered</Text>
+          </View>
+          <View style={styles.profileStat}>
+            <Text style={styles.profileStatNumber}>
+              {questions.reduce((sum, q) => sum + (q.liked ? 1 : 0), 0)}
+            </Text>
+            <Text style={styles.profileStatLabel}>Liked</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>My account</Text>
+        <TouchableOpacity
+          style={styles.menuRow}
+          onPress={() => Alert.alert('Settings', 'Account settings will be added later.')}
+        >
+          <Text style={styles.menuIcon}>⚙️</Text>
+          <Text style={styles.menuText}>Settings</Text>
+          <Text style={styles.menuArrow}>›</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.menuRow} onPress={handleLogout}>
+          <Text style={styles.menuIcon}>↪</Text>
+          <Text style={styles.menuText}>Log out</Text>
+          <Text style={styles.menuArrow}>›</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>About QuestionTube</Text>
+        <Text style={styles.helperText}>
+          Ask questions, share knowledge and learn together.
+        </Text>
+        <Text style={styles.helperText}>Version 1.0.0</Text>
+      </View>
+    </View>
+  );
+
+  const EarningsScreen = () => (
+    <View style={styles.card}>
+      <Text style={styles.screenTitle}>My Earnings</Text>
+      <Text style={styles.screenSubtitle}>Your QuestionTube earning dashboard.</Text>
+
+      <View style={styles.earningBox}>
+        <Text style={styles.earningLabel}>TOTAL EARNINGS</Text>
+        <Text style={styles.earningAmount}>₹0.00</Text>
+        <Text style={styles.earningNote}>No eligible ad revenue recorded yet.</Text>
+      </View>
+
+      <View style={styles.earningInfo}>
+        <Text style={styles.sectionTitle}>Revenue sharing concept</Text>
+        <View style={styles.shareRow}>
+          <Text style={styles.shareLabel}>Question creator</Text>
+          <Text style={styles.shareValue}>50%</Text>
+        </View>
+        <View style={styles.shareRow}>
+          <Text style={styles.shareLabel}>QuestionTube</Text>
+          <Text style={styles.shareValue}>25%</Text>
+        </View>
+        <View style={styles.shareRow}>
+          <Text style={styles.shareLabel}>Answering user</Text>
+          <Text style={styles.shareValue}>25%</Text>
+        </View>
+      </View>
+
+      <View style={styles.withdrawBox}>
+        <Text style={styles.sectionTitle}>Withdrawals</Text>
+        <Text style={styles.helperText}>Minimum withdrawal amount: ₹200</Text>
+        <Text style={styles.helperText}>
+          Withdrawal will be available after eligible revenue tracking is connected.
+        </Text>
+        <TouchableOpacity
+          style={[styles.primaryButton, { opacity: 0.5 }]}
+          disabled
+          onPress={() => {}}
+        >
+          <Text style={styles.primaryButtonText}>Withdraw (Coming Soon)</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const renderScreen = () => {
+    switch (tab) {
+      case 'Home': return <HomeScreen />;
+      case 'Create': return <CreateScreen/>;
+      case 'Explore': return <ExploreScreen />;
+      case 'Notifications': return <NotificationsScreen />;
+      case 'Profile': return <ProfileScreen />;
+      case 'Earnings': return <EarningsScreen />;
+      default: return <HomeScreen />;
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
+        <View style={styles.loadingContainer}>
+          <Text style={styles.logo}>
+            Question<Text style={{ color: COLORS.primary }}>Tube</Text>
+          </Text>
+          <Text style={styles.screenSubtitle}>Loading your account...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!session) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
+        <ScrollView contentContainerStyle={styles.authContainer}>
+          <View style={styles.card}>
+            <Text style={[styles.logo, { textAlign: 'center' }]}>
+              Question<Text style={{ color: COLORS.primary }}>Tube</Text>
+            </Text>
+            <Text style={[styles.screenSubtitle, { textAlign: 'center' }]}>
+              Ask. Answer. Earn.
+            </Text>
+            <Text style={styles.screenTitle}>
+              {authMode === 'signup' ? 'Create your account' : 'Welcome back'}
+            </Text>
+
+            <Text style={styles.fieldLabel}>USERNAME</Text>
+            <TextInput
+              style={styles.field}
+              placeholder="Enter username"
+              autoCapitalize="none"
+              value={authUsername}
+              onChangeText={setAuthUsername}
+            />
+
+            <Text style={styles.fieldLabel}>PASSWORD</Text>
+            <TextInput
+              style={styles.field}
+              placeholder="Enter password"
+              secureTextEntry
+              value={authPassword}
+              onChangeText={setAuthPassword}
+            />
+
+            {authMode === 'signup' && (
+              <>
+                <Text style={styles.fieldLabel}>CONFIRM PASSWORD</Text>
+                <TextInput
+                  style={styles.field}
+                  placeholder="Enter password again"
+                  secureTextEntry
+                  value={authConfirm}
+                  onChangeText={setAuthConfirm}
+                />
+              </>
+            )}
+
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={submitAuth}
+              disabled={authBusy}
+            >
+              <Text style={styles.primaryButtonText}>
+                {authBusy ? 'Please wait...' : authMode === 'signup' ? 'Create Account' : 'Log In'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{ padding: 14, alignItems: 'center' }}
+              onPress={() => setAuthMode(authMode === 'signup' ? 'login' : 'signup')}
+            >
+              <Text style={{ color: COLORS.primary, fontWeight: '800' }}>
+                {authMode === 'signup'
+                  ? 'Already have an account? Log in'
+                  : "Don't have an account? Sign up"}
+              </Text>
+            </TouchableOpacity>
+
+            <Text style={styles.helperText}>
+              Username: 3–20 letters, numbers or underscores. Password: at least 6 characters.
+            </Text>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
+      <Header />
+      <ScrollView
+        style={styles.mainScroll}
+        contentContainerStyle={styles.mainContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderScreen()}
+      </ScrollView>
+            <View style={styles.bottomNav}>
+        {[
+          { name: 'Home', icon: '⌂' },
+          { name: 'Explore', icon: '⌕' },
+          { name: 'Create', icon: '＋' },
+          { name: 'Earnings', icon: '₹' },
+          { name: 'Profile', icon: '◉' },
+        ].map(item => (
+          <TouchableOpacity
+            key={item.name}
+            style={styles.navItem}
+            onPress={() => setTab(item.name)}
+          >
+            <Text style={[
+              styles.navIcon,
+              tab === item.name && styles.navIconActive
+            ]}>
+              {item.icon}
+            </Text>
+            <Text style={[
+              styles.navLabel,
+              tab === item.name && styles.navLabelActive
+            ]}>
+              {item.name}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  header: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  logo: {
+    fontSize: 25,
+    fontWeight: '900',
+    color: COLORS.dark,
+  },
+  tagline: {
+    fontSize: 11,
+    color: COLORS.muted,
+    marginTop: 2,
+  },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: COLORS.light,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 19,
+    fontWeight: '900',
+    color: COLORS.primary,
+  },
+  mainScroll: {
+    flex: 1,
+  },
+  mainContent: {
+    padding: 15,
+    paddingBottom: 25,
+  },
+  welcomeBox: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 18,
+    padding: 19,
+    marginBottom: 15,
+  },
+  welcomeTitle: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  welcomeSub: {
+    color: '#E9E7FF',
+    fontSize: 12,
+    marginTop: 7,
+    lineHeight: 18,
+  },
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: 17,
+    padding: 16,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  creatorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 17,
+  },
+  creatorAvatar: {
+    height: 39,
+    width: 39,
+    borderRadius: 20,
+    backgroundColor: COLORS.light,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  creatorAvatarText: {
+    color: COLORS.primary,
+    fontWeight: '900',
+    fontSize: 17,
+  },
+  creatorName: {
+    color: COLORS.dark,
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  creatorMeta: {
+    color: COLORS.muted,
+    fontSize: 10,
+    marginTop: 3,
+  },
+  categoryBadge: {
+    backgroundColor: COLORS.light,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  categoryText: {
+    color: COLORS.primary,
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  questionText: {
+    fontSize: 18,
+    lineHeight: 26,
+    fontWeight: '900',
+    color: COLORS.dark,
+    marginBottom: 17,
+  },
+  chooseText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: COLORS.muted,
+    letterSpacing: 1,
+    marginBottom: 10,
+  },
+  option: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 11,
+    padding: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 9,
+  },
+  correctOption: {
+    borderColor: COLORS.green,
+    backgroundColor: '#EAF8F1',
+  },
+  wrongOption: {
+    borderColor: COLORS.red,
+    backgroundColor: '#FFF0F0',
+  },
+  optionLetter: {
+    width: 27,
+    height: 27,
+    borderRadius: 8,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  optionLetterText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.dark,
+  },
+  optionText: {
+    flex: 1,
+    fontSize: 13,
+    color: COLORS.dark,
+    fontWeight: '600',
+  },
+  correctFeedback: {
+    backgroundColor: '#EAF8F1',
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 5,
+  },
+  wrongFeedback: {
+    backgroundColor: '#FFF0F0',
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 5,
+  },
+  explanation: {
+    color: COLORS.dark,
+    fontSize: 12,
+    marginTop: 6,
+    lineHeight: 18,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  statsText: {
+    color: COLORS.muted,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+  },
+  actionButton: {
+    paddingVertical: 5,
+    paddingHorizontal: 4,
+  },
+  actionText: {
+    color: COLORS.dark,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  commentsArea: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    marginTop: 12,
+    paddingTop: 12,
+  },
+  commentText: {
+    fontSize: 12,
+    color: COLORS.dark,
+    marginBottom: 9,
+  },
+  commentInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 5,
+  },
+  commentInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: COLORS.dark,
+    fontSize: 12,
+  },
+  sendButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 10,
+    padding: 11,
+    marginLeft: 7,
+  },
+  adBox: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 13,
+    padding: 12,
+    marginBottom: 15,
+  },
+  adTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 9,
+  },
+  adLabel: {
+    fontSize: 9,
+    color: COLORS.muted,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  adTag: {
+    fontSize: 9,
+    color: COLORS.primary,
+    fontWeight: '800',
+  },
+  adContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  adIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: COLORS.light,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  adTitle: {
+    fontWeight: '800',
+    color: COLORS.dark,
+    fontSize: 13,
+  },
+  adSub: {
+    fontSize: 10,
+    color: COLORS.muted,
+    marginTop: 3,
+  },
+  adArrow: {
+    fontSize: 25,
+    color: COLORS.muted,
+  },
+  categoryScroll: {
+    marginBottom: 14,
+    maxHeight: 42,
+  },
+  filterChip: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 22,
+    marginRight: 8,
+  },
+  filterActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  filterText: {
+    color: COLORS.dark,
+    fontWeight: '700',
+    fontSize: 11,
+  },
+  filterTextActive: {
+    color: '#FFFFFF',
+  },
+  screenTitle: {
+    fontSize: 22,
+    color: COLORS.dark,
+    fontWeight: '900',
+    marginTop: 8,
+    marginBottom: 6,
+  },
+  screenSubtitle: {
+    color: COLORS.muted,
+    fontSize: 12,
+    marginBottom: 17,
+    lineHeight: 18,
+  },
+  fieldLabel: {
+    color: COLORS.dark,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    marginTop: 13,
+    marginBottom: 8,
+  },
+  field: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 11,
+    padding: 13,
+    color: COLORS.dark,
+    fontSize: 13,
+    marginBottom: 9,
+  },
+  questionField: {
+    minHeight: 90,
+    textAlignVertical: 'top',
+  },
+  createOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 9,
+  },
+  correctPicker: {
+    width: 38,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 9,
+  },
+  correctPickerActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  helperText: {
+    color: COLORS.muted,
+    fontSize: 11,
+    lineHeight: 17,
+    marginTop: 6,
+  },
+  categoryChoices: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 4,
+  },
+  primaryButton: {
+    backgroundColor: COLORS.primary,
+    padding: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 17,
+  },
+  primaryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  emptyText: {
+    color: COLORS.muted,
+    textAlign: 'center',
+    padding: 25,
+    fontSize: 13,
+  },
+  notificationCard: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.white,
+    borderRadius: 13,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  notificationIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.light,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 11,
+  },
+  notificationTitle: {
+    color: COLORS.dark,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  notificationBody: {
+    color: COLORS.muted,
+    fontSize: 11,
+    marginTop: 4,
+  },
+  notificationTime: {
+    color: COLORS.primary,
+    fontSize: 10,
+    marginTop: 6,
+  },
+  profileCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 17,
+    padding: 20,
+    alignItems: 'center',
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  bigAvatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: COLORS.light,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  bigAvatarText: {
+    color: COLORS.primary,
+    fontWeight: '900',
+    fontSize: 30,
+  },
+  profileName: {
+    color: COLORS.dark,
+    fontSize: 19,
+    fontWeight: '900',
+  },
+  profileHandle: {
+    color: COLORS.muted,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  profileBio: {
+    color: COLORS.dark,
+    fontSize: 12,
+    marginTop: 12,
+  },
+  profileStats: {
+    flexDirection: 'row',
+    width: '100%',
+    justifyContent: 'space-around',
+    marginTop: 20,
+    paddingTop: 15,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  profileStat: {
+    alignItems: 'center',
+  },
+  profileStatNumber: {
+    color: COLORS.dark,
+    fontWeight: '900',
+    fontSize: 17,
+  },
+  profileStatLabel: {
+    color: COLORS.muted,
+    fontSize: 10,
+    marginTop: 4,
+  },
+  sectionTitle: {
+    color: COLORS.dark,
+    fontSize: 15,
+    fontWeight: '900',
+    marginBottom: 12,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  menuIcon: {
+    fontSize: 18,
+    width: 35,
+  },
+  menuText: {
+    color: COLORS.dark,
+    fontSize: 13,
+    fontWeight: '700',
+    flex: 1,
+  },
+  menuArrow: {
+    color: COLORS.muted,
+    fontSize: 22,
+  },
+  earningBox: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 15,
+    padding: 20,
+    marginTop: 10,
+  },
+  earningLabel: {
+    color: '#E9E7FF',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  earningAmount: {
+    color: '#FFFFFF',
+    fontSize: 35,
+    fontWeight: '900',
+    marginTop: 9,
+  },
+  earningNote: {
+    color: '#E9E7FF',
+    fontSize: 11,
+    marginTop: 7,
+  },
+  earningInfo: {
+    marginTop: 22,
+  },
+  shareRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  shareLabel: {
+    color: COLORS.dark,
+    fontSize: 13,
+  },
+  shareValue: {
+    color: COLORS.primary,
+    fontWeight: '900',
+    fontSize: 14,
+  },
+  withdrawBox: {
+    marginTop: 22,
+  },
+  bottomNav: {
+    backgroundColor: COLORS.white,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingTop: 9,
+    paddingBottom: 7,
+  },
+  navItem: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+  },
+  navIcon: {
+    color: COLORS.muted,
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  navIconActive: {
+    color: COLORS.primary,
+  },
+  navLabel: {
+    color: COLORS.muted,
+    fontSize: 9,
+    marginTop: 3,
+    fontWeight: '700',
+  },
+  navLabelActive: {
+    color: COLORS.primary,
+  },
+  authContainer: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 22,
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

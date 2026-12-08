@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Download QuestionTube APK</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      max-width: 400px;
+      width: 100%;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 28px;
+      padding: 34px 26px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(74, 222, 128, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      letter-spacing: -0.5px;
+    }
+    p {
+      color: #cbd5e1;
+      font-size: 15px;
+      line-height: 1.55;
+      margin: 0 0 26px;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 17px;
+      padding: 16px 20px;
+      border-radius: 16px;
+      text-decoration: none;
+      box-shadow: 0 10px 24px rgba(34, 197, 94, 0.3);
+    }
+    .note {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">Android Official APK</div>
+    <h1>QuestionTube</h1>
+    <p>Play 1,000+ GK quizzes, ask questions, connect with learners, and track your rewards.</p>
+    <a id="downloadBtn" class="btn" href="../releases/latest/download/QuestionTube.apk" download="QuestionTube.apk">
+      Download QuestionTube APK
+    </a>
+    <div class="note">Android 7.0+ &bull; Direct 1-Click APK Download</div>
+  </div>
+  <script>
+    (function () {
+      var host = window.location.hostname;
+      var parts = window.location.pathname.split('/').filter(Boolean);
+      if (host.endsWith('.github.io') && parts.length > 0) {
+        var user = host.replace('.github.io', '');
+        var repo = parts[0];
+        var btn = document.getElementById('downloadBtn');
+        btn.href = 'https://github.com/' + user + '/' + repo + '/releases/latest/download/QuestionTube.apk';
+      }
+    })();
+  </script>
+</body>
+</html>
