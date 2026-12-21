@@ -32,7 +32,4 @@ object SupabaseConfig {
         }
 
     const val STORAGE_BUCKET = "gharseva-media"
-
-    const val SETUP_INSTRUCTIONS_SHORT: String =
-        "Run supabase/gharseva_schema.sql in your Supabase SQL Editor to delete QuestionTube tables and create the GharSeva India database, RLS policies, 22+ categories, All-India sample hubs, and coupons."
 }
