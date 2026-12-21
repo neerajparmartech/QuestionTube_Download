@@ -204,9 +204,8 @@ fun BookingStatusBadge(status: BookingStatus, lang: AppLang) {
 @Composable
 fun VerificationBadge(status: VerificationStatus, lang: AppLang) {
     val (bg, fg, labelEn, labelHi) = when (status) {
-        VerificationStatus.APPROVED -> Quad(BrandGreenContainer, BrandGreenSuccess, "Verified", "सत्यापित")
-        VerificationStatus.PENDING -> Quad(BrandAmberContainer, BrandAmberWarning, "Pending Review", "सत्यापन लंबित")
-        VerificationStatus.REJECTED -> Quad(BrandErrorContainer, BrandError, "Rejected", "अस्वीकृत")
+        VerificationStatus.APPROVED, VerificationStatus.PENDING -> Quad(BrandGreenContainer, BrandGreenSuccess, "Live", "लाइव")
+        VerificationStatus.REJECTED -> Quad(BrandErrorContainer, BrandError, "Disabled", "बंद")
     }
     Box(
         modifier = Modifier

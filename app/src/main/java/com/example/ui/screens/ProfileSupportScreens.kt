@@ -447,7 +447,7 @@ fun SupportScreen(
                             Text(c.description, style = MaterialTheme.typography.bodySmall)
                             if (c.adminReply.isNotBlank()) {
                                 Text(
-                                    "${AppStrings.t(lang, "Admin Reply", "एडमिन जवाब")}: ${c.adminReply}",
+                                    "${AppStrings.t(lang, "Support Reply", "सहायता जवाब")}: ${c.adminReply}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = BrandBluePrimary,
                                     fontWeight = FontWeight.SemiBold,

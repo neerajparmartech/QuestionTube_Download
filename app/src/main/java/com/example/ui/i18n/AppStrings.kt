@@ -23,7 +23,7 @@ object AppStrings {
     fun selectLocation(lang: AppLang) = t(lang, "Select Location", "स्थान चुनें")
     fun searchHint(lang: AppLang) = t(lang, "Search AC, electrician, plumber...", "खोजें: एसी, बिजली मिस्त्री, प्लंबर...")
     fun popularServices(lang: AppLang) = t(lang, "All Home Services", "सभी घरेलू सेवाएँ")
-    fun nearbyProviders(lang: AppLang) = t(lang, "Verified Providers Near You", "आपके पास भरोसेमंद कारीगर")
+    fun nearbyProviders(lang: AppLang) = t(lang, "Local Providers Near You", "आपके शहर के कारीगर")
     fun activeOffers(lang: AppLang) = t(lang, "Free Marketplace Offers", "मुफ़्त मार्केटप्लेस ऑफर")
     fun bookNow(lang: AppLang) = t(lang, "Book Now", "बुक करें")
     fun freeBookingBadge(lang: AppLang) = t(lang, "₹0 Booking Fee • Free Launch", "₹0 बुकिंग शुल्क • मुफ़्त लॉन्च")

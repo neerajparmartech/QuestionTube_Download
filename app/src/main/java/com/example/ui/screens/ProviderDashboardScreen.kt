@@ -213,7 +213,8 @@ fun ProviderDashboardScreen(
                 lang = lang,
                 jobs = state.incomingProviderJobs,
                 isIncoming = true,
-                isVerified = provider?.verificationStatus == VerificationStatus.APPROVED,
+                canAcceptJobs = provider != null && provider.verificationStatus != VerificationStatus.REJECTED,
+                isRejected = provider?.verificationStatus == VerificationStatus.REJECTED,
                 isBusy = state.isBusy,
                 emptyText = AppStrings.t(
                     lang,
@@ -227,7 +228,8 @@ fun ProviderDashboardScreen(
                 lang = lang,
                 jobs = state.activeProviderJobs,
                 isIncoming = false,
-                isVerified = provider?.verificationStatus == VerificationStatus.APPROVED,
+                canAcceptJobs = provider != null && provider.verificationStatus != VerificationStatus.REJECTED,
+                isRejected = provider?.verificationStatus == VerificationStatus.REJECTED,
                 isBusy = state.isBusy,
                 emptyText = AppStrings.t(
                     lang,
@@ -413,7 +415,8 @@ private fun ProviderJobsList(
     lang: AppLang,
     jobs: List<Booking>,
     isIncoming: Boolean,
-    isVerified: Boolean,
+    canAcceptJobs: Boolean,
+    isRejected: Boolean,
     isBusy: Boolean,
     emptyText: String,
     onAction: (bookingId: Long, status: BookingStatus, assignToMe: Boolean) -> Unit,
@@ -436,7 +439,7 @@ private fun ProviderJobsList(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (isIncoming && !isVerified) {
+        if (isIncoming && isRejected) {
             item {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -446,8 +449,27 @@ private fun ProviderJobsList(
                     Text(
                         text = AppStrings.t(
                             lang,
-                            "Admin verification is pending. Once approved, you can accept incoming customer jobs.",
-                            "एडमिन सत्यापन लंबित है। मंज़ूरी मिलते ही आप बुकिंग स्वीकार कर पाएंगे।",
+                            "This provider profile is currently disabled.",
+                            "यह कारीगर प्रोफ़ाइल अभी बंद है।",
+                        ),
+                        color = BrandOrangeDeep,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+        } else if (isIncoming && !canAcceptJobs) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BrandOrangeContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = AppStrings.t(
+                            lang,
+                            "Complete your Provider Profile first to accept bookings in your city.",
+                            "अपने शहर की बुकिंग स्वीकार करने के लिए पहले अपनी कारीगर प्रोफ़ाइल पूरी करें।",
                         ),
                         color = BrandOrangeDeep,
                         style = MaterialTheme.typography.bodySmall,
@@ -569,7 +591,7 @@ private fun ProviderJobsList(
                             }
                             Button(
                                 onClick = { onAction(booking.id, BookingStatus.ACCEPTED, true) },
-                                enabled = !isBusy && isVerified,
+                                enabled = !isBusy && canAcceptJobs,
                                 colors = ButtonDefaults.buttonColors(containerColor = BrandGreenSuccess),
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("accept_job_${booking.id}"),
                             ) {
@@ -886,7 +908,7 @@ private fun ProviderRegistrationForm(
 
                     // Photo & ID Document Upload (Zero-permission Android Photo Picker)
                     Text(
-                        text = AppStrings.t(lang, "Profile Photo & ID Verification", "फ़ोटो व पहचान पत्र अपलोड"),
+                        text = AppStrings.t(lang, "Profile Photo & ID (Optional)", "फ़ोटो व पहचान पत्र (वैकल्पिक)"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )

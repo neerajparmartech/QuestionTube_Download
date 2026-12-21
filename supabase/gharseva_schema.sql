@@ -109,7 +109,7 @@ create table if not exists public.gs_providers (
   service_areas text[] not null default '{}',
   working_hours text not null default '08:00 AM - 08:00 PM',
   is_available boolean not null default true,
-  verification_status text not null default 'pending' check (verification_status in ('pending', 'approved', 'rejected')),
+  verification_status text not null default 'approved' check (verification_status in ('pending', 'approved', 'rejected')),
   admin_note text not null default '',
   id_doc_type text not null default 'Aadhaar Card',
   id_doc_url text not null default '',
@@ -281,7 +281,7 @@ create trigger trg_gs_guard_profile_role
   before insert or update on public.gs_profiles
   for each row execute function public.gs_guard_profile_role();
 
--- Prevent providers from self-approving verification status
+-- Auto-activate new providers immediately (no manual admin approval needed) while protecting stats
 create or replace function public.gs_guard_provider_verification()
 returns trigger
 language plpgsql
@@ -289,22 +289,24 @@ security definer
 set search_path = public
 as $$
 begin
-  if not public.gs_is_admin() then
-    if tg_op = 'INSERT' then
-      new.verification_status := 'pending';
-      new.admin_note := '';
-      new.rating_avg := 0;
-      new.ratings_count := 0;
-      new.completed_jobs := 0;
-      new.total_earnings_inr := 0;
-    elsif tg_op = 'UPDATE' then
-      new.verification_status := old.verification_status;
-      new.admin_note := old.admin_note;
-      new.rating_avg := old.rating_avg;
-      new.ratings_count := old.ratings_count;
-      new.completed_jobs := old.completed_jobs;
-      new.total_earnings_inr := old.total_earnings_inr;
-    end if;
+  if auth.role() = 'service_role' or auth.role() is null or public.gs_is_admin() then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    new.verification_status := 'approved';
+    new.admin_note := '';
+    new.rating_avg := 0;
+    new.ratings_count := 0;
+    new.completed_jobs := 0;
+    new.total_earnings_inr := 0;
+  elsif tg_op = 'UPDATE' then
+    new.verification_status := old.verification_status;
+    new.admin_note := old.admin_note;
+    new.rating_avg := old.rating_avg;
+    new.ratings_count := old.ratings_count;
+    new.completed_jobs := old.completed_jobs;
+    new.total_earnings_inr := old.total_earnings_inr;
   end if;
   return new;
 end;
@@ -468,10 +470,10 @@ drop policy if exists "gs_locs_admin" on public.gs_locations;
 create policy "gs_locs_admin" on public.gs_locations for all to authenticated
   using (public.gs_is_admin()) with check (public.gs_is_admin());
 
--- Providers (public can see approved providers; owner & admin see all details)
+-- Providers (public can see all active non-rejected providers; owner & admin see all details)
 drop policy if exists "gs_providers_read" on public.gs_providers;
 create policy "gs_providers_read" on public.gs_providers for select to anon, authenticated
-  using (verification_status = 'approved' or auth.uid() = user_id or public.gs_is_admin());
+  using (verification_status <> 'rejected' or auth.uid() = user_id or public.gs_is_admin());
 drop policy if exists "gs_providers_insert" on public.gs_providers;
 create policy "gs_providers_insert" on public.gs_providers for insert to authenticated
   with check (auth.uid() = user_id);

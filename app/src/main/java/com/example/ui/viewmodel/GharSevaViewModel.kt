@@ -107,9 +107,9 @@ data class GharSevaUiState(
         get() {
             val loc = activeLocation
             if (!hasSelectedLocation) return emptyList()
-            val approved = providers.filter { it.verificationStatus == VerificationStatus.APPROVED }
+            val active = providers.filter { it.verificationStatus != VerificationStatus.REJECTED }
             val catFilter = selectedCategoryFilter
-            val byCategory = if (catFilter.isNullOrBlank()) approved else approved.filter { catFilter in it.categories }
+            val byCategory = if (catFilter.isNullOrBlank()) active else active.filter { catFilter in it.categories }
             return byCategory.filter { it.servesLocation(loc) }
         }
 
@@ -782,9 +782,9 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
                         session = updatedSession,
                         myProvider = provider,
                         snackbarMessage = if (it.lang == AppLang.HINDI) {
-                            "प्रोफ़ाइल सेव हो गई! एडमिन सत्यापन के बाद आप लाइव होंगे।"
+                            "आपकी प्रोफ़ाइल लाइव हो गई है! आपके शहर के ग्राहक अब सीधे कॉल, व्हाट्सएप व बुक कर सकते हैं।"
                         } else {
-                            "Provider profile saved! Pending admin verification."
+                            "You are LIVE! Customers in your city can now call, WhatsApp & book you."
                         },
                     )
                 }
