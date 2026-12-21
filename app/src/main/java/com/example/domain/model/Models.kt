@@ -53,7 +53,6 @@ enum class MainTab {
     HOME,
     BOOKINGS,
     PROVIDER,
-    ADMIN,
     PROFILE,
 }
 
@@ -154,9 +153,16 @@ data class ServiceProvider(
     val totalEarningsInr: Double,
 ) {
     fun servesLocation(loc: UserLocation): Boolean {
-        if (loc.state.isBlank()) return true
+        val hasTarget = loc.pincode.length == 6 ||
+            loc.cityOrVillage.isNotBlank() ||
+            loc.district.isNotBlank() ||
+            loc.state.isNotBlank()
+        if (!hasTarget) return false
         if (loc.pincode.length == 6 && (pincode == loc.pincode || serviceAreas.any { it.contains(loc.pincode, ignoreCase = true) })) {
             return true
+        }
+        if (loc.state.isNotBlank() && state.isNotBlank() && !state.equals(loc.state, ignoreCase = true)) {
+            return false
         }
         if (loc.cityOrVillage.isNotBlank() && (
                 cityOrVillage.equals(loc.cityOrVillage, ignoreCase = true) ||
@@ -262,31 +268,6 @@ data class CouponItem(
 data class MarketplaceSettings(
     val defaultCommissionPercent: Double = 0.0,
     val marketplaceFreeMode: Boolean = true,
-    val supportPhone: String = "+919999999999",
-    val supportWhatsapp: String = "919999999999",
-)
-
-data class AdminProfileItem(
-    val id: String,
-    val role: UserRole,
-    val phone: String,
-    val fullName: String,
-    val state: String,
-    val district: String,
-    val cityOrVillage: String,
-    val pincode: String,
-)
-
-data class AdminAnalytics(
-    val totalCustomers: Int,
-    val totalProviders: Int,
-    val pendingProviders: Int,
-    val approvedProviders: Int,
-    val totalBookings: Int,
-    val activeBookings: Int,
-    val completedBookings: Int,
-    val cancelledBookings: Int,
-    val grossMerchandiseValueInr: Double,
-    val totalCommissionInr: Double,
-    val openComplaints: Int,
+    val supportPhone: String = "",
+    val supportWhatsapp: String = "",
 )

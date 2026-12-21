@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.LocationOn
@@ -56,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.AppLang
 import com.example.domain.model.ThemePreference
-import com.example.domain.model.UserRole
 import com.example.ui.components.launchDialer
 import com.example.ui.components.launchWhatsApp
 import com.example.ui.i18n.AppStrings
@@ -75,8 +73,6 @@ fun ProfileScreen(
     onThemeChange: (ThemePreference) -> Unit,
     onOpenLocation: () -> Unit,
     onOpenSupport: () -> Unit,
-    onClaimFirstAdmin: () -> Unit,
-    onOpenAdmin: () -> Unit,
     onLogout: () -> Unit,
     onToggleVoiceAlerts: (Boolean) -> Unit = {},
 ) {
@@ -131,52 +127,6 @@ fun ProfileScreen(
                         Text(AppStrings.t(lang, "Login / Free Register", "लॉग इन / मुफ़्त रजिस्टर करें"), fontWeight = FontWeight.Bold)
                     }
                 }
-            }
-        }
-
-        // First-run Admin bootstrap button (shown strictly when DB has ZERO admins!)
-        if (session != null && !state.hasAdmin && session.role != UserRole.ADMIN) {
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = BrandOrangeContainer),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = AppStrings.t(lang, "First-Run Admin Setup", "पहली बार एडमिन सेटअप"),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = BrandOrangeDeep,
-                        )
-                        Text(
-                            text = AppStrings.t(
-                                lang,
-                                "No Super Admin exists yet. Claim owner admin rights once — this locks automatically after setup.",
-                                "अभी कोई सुपर एडमिन नहीं है। एक बार अपना एडमिन खाता सक्रिय करें।",
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Button(
-                            onClick = onClaimFirstAdmin,
-                            enabled = !state.isBusy,
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandOrangeDeep),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("claim_admin_button"),
-                        ) {
-                            Text(AppStrings.t(lang, "Activate Super Admin", "सुपर एडमिन सक्रिय करें"))
-                        }
-                    }
-                }
-            }
-        }
-
-        if (session?.role == UserRole.ADMIN) {
-            item {
-                ProfileRowCard(
-                    icon = Icons.Filled.AdminPanelSettings,
-                    title = AppStrings.superAdmin(lang),
-                    subtitle = AppStrings.t(lang, "Approve providers, manage pricing, locations & reports", "कारीगर सत्यापन, रेट, क्षेत्र व रिपोर्ट देखें"),
-                    onClick = onOpenAdmin,
-                )
             }
         }
 
@@ -364,26 +314,44 @@ fun SupportScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { launchDialer(context, state.settings.supportPhone) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(AppStrings.call(lang))
-                    }
-                    Button(
-                        onClick = {
-                            launchWhatsApp(context, state.settings.supportWhatsapp, "Namaste GharSeva Support, mujhe madad chahiye.")
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandGreenSuccess),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Filled.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(AppStrings.whatsapp(lang))
+            val hasPhone = state.settings.supportPhone.isNotBlank()
+            val hasWhatsapp = state.settings.supportWhatsapp.isNotBlank()
+            if (hasPhone || hasWhatsapp) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (hasPhone) {
+                            Text(
+                                text = "📞 ${state.settings.supportPhone}" + if (hasWhatsapp) "   •   WhatsApp: ${state.settings.supportWhatsapp}" else "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (hasPhone) {
+                                Button(
+                                    onClick = { launchDialer(context, state.settings.supportPhone) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                ) {
+                                    Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(AppStrings.call(lang))
+                                }
+                            }
+                            if (hasWhatsapp) {
+                                Button(
+                                    onClick = {
+                                        launchWhatsApp(context, state.settings.supportWhatsapp, "Namaste GharSeva Support, mujhe madad chahiye.")
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = BrandGreenSuccess),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                ) {
+                                    Icon(Icons.Filled.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(AppStrings.whatsapp(lang))
+                                }
+                            }
+                        }
                     }
                 }
             }

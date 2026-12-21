@@ -12,7 +12,6 @@ object AppStrings {
     fun navHome(lang: AppLang) = t(lang, "Home", "होम")
     fun navBookings(lang: AppLang) = t(lang, "Bookings", "बुकिंग")
     fun navProvider(lang: AppLang) = t(lang, "Provider", "कारीगर")
-    fun navAdmin(lang: AppLang) = t(lang, "Admin", "एडमिन")
     fun navProfile(lang: AppLang) = t(lang, "Profile", "प्रोफ़ाइल")
 
     fun brandTagline(lang: AppLang) = t(
@@ -39,7 +38,6 @@ object AppStrings {
     fun upiPayment(lang: AppLang) = t(lang, "UPI / Online", "UPI / ऑनलाइन")
     fun noBookingsYet(lang: AppLang) = t(lang, "No bookings yet. Book your first home service!", "अभी कोई बुकिंग नहीं है। अपनी पहली सेवा बुक करें!")
     fun providerDashboard(lang: AppLang) = t(lang, "Provider Dashboard", "कारीगर डैशबोर्ड")
-    fun superAdmin(lang: AppLang) = t(lang, "Super Admin Panel", "सुपर एडमिन पैनल")
     fun supportComplaints(lang: AppLang) = t(lang, "Support & Complaints", "सहायता व शिकायतें")
     fun logout(lang: AppLang) = t(lang, "Log Out", "लॉग आउट")
     fun cancel(lang: AppLang) = t(lang, "Cancel", "रद्द करें")

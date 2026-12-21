@@ -23,12 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Home
@@ -58,12 +56,10 @@ import com.example.domain.model.AppLang
 import com.example.domain.model.BookingStatus
 import com.example.domain.model.MainTab
 import com.example.domain.model.ThemePreference
-import com.example.domain.model.UserRole
 import com.example.ui.components.BookingBottomSheet
 import com.example.ui.components.IncomingOrderAlertOverlay
 import com.example.ui.components.LocationSelectorSheet
 import com.example.ui.i18n.AppStrings
-import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BookingsScreen
 import com.example.ui.screens.HomeScreen
@@ -148,7 +144,7 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
         }
     }
 
-    LaunchedEffect(state.activeOrderAlert?.id, state.activeOrderAlertIsDemo) {
+    LaunchedEffect(state.activeOrderAlert?.id) {
         val alertOrder = state.activeOrderAlert
         if (alertOrder != null) {
             orderAlertManager.startIncomingOrderAlert(
@@ -222,7 +218,6 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
         BackHandler { viewModel.selectTab(MainTab.HOME) }
     }
 
-    val isAdmin = state.session?.role == UserRole.ADMIN
     val lang = state.lang
 
     Scaffold(
@@ -266,20 +261,6 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
                     label = { Text(AppStrings.navProvider(lang), maxLines = 1) },
                     modifier = Modifier.testTag("nav_provider"),
                 )
-                if (isAdmin) {
-                    NavigationBarItem(
-                        selected = state.currentTab == MainTab.ADMIN,
-                        onClick = { viewModel.selectTab(MainTab.ADMIN) },
-                        icon = {
-                            Icon(
-                                if (state.currentTab == MainTab.ADMIN) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings,
-                                contentDescription = AppStrings.navAdmin(lang),
-                            )
-                        },
-                        label = { Text(AppStrings.navAdmin(lang), maxLines = 1) },
-                        modifier = Modifier.testTag("nav_admin"),
-                    )
-                }
                 NavigationBarItem(
                     selected = state.currentTab == MainTab.PROFILE,
                     onClick = { viewModel.selectTab(MainTab.PROFILE) },
@@ -341,35 +322,6 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
                         viewModel.updateBookingStatus(id, status, assignToMe = assign)
                     },
                     onToggleVoiceAlerts = viewModel::setVoiceAlertsEnabled,
-                    onTestOrderAlert = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            val granted = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (!granted) {
-                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        }
-                        viewModel.triggerTestOrderAlert()
-                    },
-                )
-
-                MainTab.ADMIN -> AdminPanelScreen(
-                    state = state,
-                    onRefresh = { viewModel.refreshAll(silent = false) },
-                    onClaimFirstAdmin = viewModel::claimFirstAdmin,
-                    onVerifyProvider = viewModel::adminVerifyProvider,
-                    onUpdateBooking = { id, status, reason ->
-                        viewModel.updateBookingStatus(id, status, cancelReason = reason)
-                    },
-                    onAddCategory = viewModel::adminAddCategory,
-                    onUpdateCategory = viewModel::adminUpdateCategory,
-                    onAddLocation = viewModel::adminAddLocation,
-                    onAddCoupon = viewModel::adminAddCoupon,
-                    onToggleCoupon = viewModel::adminToggleCoupon,
-                    onUpdateSettings = viewModel::adminUpdateSettings,
-                    onResolveComplaint = viewModel::adminResolveComplaint,
                 )
 
                 MainTab.PROFILE -> ProfileScreen(
@@ -379,8 +331,6 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
                     onThemeChange = viewModel::setThemePreference,
                     onOpenLocation = viewModel::openLocationSheet,
                     onOpenSupport = viewModel::openSupportScreen,
-                    onClaimFirstAdmin = viewModel::claimFirstAdmin,
-                    onOpenAdmin = { viewModel.selectTab(MainTab.ADMIN) },
                     onLogout = viewModel::logout,
                     onToggleVoiceAlerts = viewModel::setVoiceAlertsEnabled,
                 )
@@ -436,26 +386,17 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
         IncomingOrderAlertOverlay(
             booking = incomingOrder,
             lang = state.lang,
-            isDemo = state.activeOrderAlertIsDemo,
             onAccept = {
                 orderAlertManager.stopIncomingOrderAlert()
                 voiceSpeaker.stop()
-                if (!state.activeOrderAlertIsDemo) {
-                    viewModel.updateBookingStatus(incomingOrder.id, BookingStatus.ACCEPTED, assignToMe = true)
-                    viewModel.selectTab(MainTab.PROVIDER)
-                } else {
-                    viewModel.showMessage(
-                        AppStrings.t(state.lang, "Test alert accepted! Ready for real city orders.", "टेस्ट अलर्ट स्वीकार हुआ! असली ऑर्डर के लिए तैयार।"),
-                    )
-                }
+                viewModel.updateBookingStatus(incomingOrder.id, BookingStatus.ACCEPTED, assignToMe = true)
+                viewModel.selectTab(MainTab.PROVIDER)
                 viewModel.dismissOrderAlert()
             },
             onReject = {
                 orderAlertManager.stopIncomingOrderAlert()
                 voiceSpeaker.stop()
-                if (!state.activeOrderAlertIsDemo) {
-                    viewModel.updateBookingStatus(incomingOrder.id, BookingStatus.REJECTED, assignToMe = false)
-                }
+                viewModel.updateBookingStatus(incomingOrder.id, BookingStatus.REJECTED, assignToMe = false)
                 viewModel.dismissOrderAlert()
             },
             onReplayVoice = {

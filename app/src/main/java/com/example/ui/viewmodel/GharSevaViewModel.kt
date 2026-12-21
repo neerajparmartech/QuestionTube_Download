@@ -8,8 +8,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.local.SessionStore
 import com.example.data.repository.GharSevaRepository
 import com.example.domain.data.IndiaLocations
-import com.example.domain.model.AdminAnalytics
-import com.example.domain.model.AdminProfileItem
 import com.example.domain.model.AppLang
 import com.example.domain.model.Booking
 import com.example.domain.model.BookingStatus
@@ -60,14 +58,12 @@ data class GharSevaUiState(
     val coupons: List<CouponItem> = emptyList(),
     val settings: MarketplaceSettings = MarketplaceSettings(),
     val reviews: List<ReviewItem> = emptyList(),
-    val hasAdmin: Boolean = true,
     // Auth & user data
     val authMode: AuthMode = AuthMode.LOGIN,
     val showAuthScreen: Boolean = false,
     val bookings: List<Booking> = emptyList(),
     val complaints: List<ComplaintItem> = emptyList(),
     val myProvider: ServiceProvider? = null,
-    val adminProfiles: List<AdminProfileItem> = emptyList(),
     // Overlays / modals
     val showLocationSheet: Boolean = false,
     val bookingTargetCategory: ServiceCategory? = null,
@@ -75,7 +71,6 @@ data class GharSevaUiState(
     val showSupportScreen: Boolean = false,
     val voiceAlertsEnabled: Boolean = true,
     val activeOrderAlert: Booking? = null,
-    val activeOrderAlertIsDemo: Boolean = false,
     val voiceAnnouncement: String? = null,
     val customerStatusNotification: Pair<Int, String>? = null,
     val errorMessage: String? = null,
@@ -99,16 +94,23 @@ data class GharSevaUiState(
             }
         }
 
+    val hasSelectedLocation: Boolean
+        get() {
+            val loc = activeLocation
+            return loc.pincode.length == 6 ||
+                loc.cityOrVillage.isNotBlank() ||
+                loc.district.isNotBlank() ||
+                loc.state.isNotBlank()
+        }
+
     val nearbyApprovedProviders: List<ServiceProvider>
         get() {
+            val loc = activeLocation
+            if (!hasSelectedLocation) return emptyList()
             val approved = providers.filter { it.verificationStatus == VerificationStatus.APPROVED }
             val catFilter = selectedCategoryFilter
             val byCategory = if (catFilter.isNullOrBlank()) approved else approved.filter { catFilter in it.categories }
-            val loc = activeLocation
-            if (loc.state.isBlank()) return byCategory
-            val exactLocal = byCategory.filter { it.servesLocation(loc) }
-            val others = byCategory.filterNot { it.servesLocation(loc) }
-            return exactLocal + others
+            return byCategory.filter { it.servesLocation(loc) }
         }
 
     val myCustomerBookings: List<Booking>
@@ -120,10 +122,24 @@ data class GharSevaUiState(
     val incomingProviderJobs: List<Booking>
         get() {
             val uid = session?.userId ?: return emptyList()
-            val myCats = myProvider?.categories.orEmpty().toSet()
+            val prov = myProvider
+            val myCats = prov?.categories.orEmpty().toSet()
             return bookings.filter { b ->
                 b.status == BookingStatus.PENDING &&
-                    (b.providerId == uid || (b.providerId == null && (myCats.isEmpty() || b.categorySlug in myCats)))
+                    b.customerId != uid &&
+                    (b.providerId == uid || (
+                        b.providerId == null &&
+                            (myCats.isEmpty() || b.categorySlug in myCats) &&
+                            (prov == null || prov.servesLocation(
+                                UserLocation(
+                                    state = b.state,
+                                    district = b.district,
+                                    tehsil = b.tehsil,
+                                    cityOrVillage = b.cityOrVillage,
+                                    pincode = b.pincode,
+                                ),
+                            ))
+                        ))
             }
         }
 
@@ -138,23 +154,6 @@ data class GharSevaUiState(
             val uid = session?.userId ?: return emptyList()
             return reviews.filter { it.providerId == uid }
         }
-
-    val adminAnalytics: AdminAnalytics
-        get() = AdminAnalytics(
-            totalCustomers = adminProfiles.count { it.role == UserRole.CUSTOMER },
-            totalProviders = providers.size,
-            pendingProviders = providers.count { it.verificationStatus == VerificationStatus.PENDING },
-            approvedProviders = providers.count { it.verificationStatus == VerificationStatus.APPROVED },
-            totalBookings = bookings.size,
-            activeBookings = bookings.count {
-                it.status in setOf(BookingStatus.PENDING, BookingStatus.ACCEPTED, BookingStatus.ON_THE_WAY, BookingStatus.IN_PROGRESS)
-            },
-            completedBookings = bookings.count { it.status == BookingStatus.COMPLETED },
-            cancelledBookings = bookings.count { it.status in setOf(BookingStatus.CANCELLED, BookingStatus.REJECTED) },
-            grossMerchandiseValueInr = bookings.filter { it.status == BookingStatus.COMPLETED }.sumOf { it.finalPriceInr },
-            totalCommissionInr = bookings.filter { it.status == BookingStatus.COMPLETED }.sumOf { it.commissionInr },
-            openComplaints = complaints.count { it.status != "resolved" },
-        )
 }
 
 class GharSevaViewModel(application: Application) : AndroidViewModel(application) {
@@ -234,7 +233,6 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
                             coupons = snap.coupons,
                             settings = snap.settings,
                             reviews = snap.reviews,
-                            hasAdmin = snap.hasAdmin,
                             isLoading = false,
                             errorMessage = null,
                         )
@@ -251,7 +249,9 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
 
             if (session != null) {
                 repo.fetchMyProfile(session.accessToken, session.userId).onSuccess { profile ->
-                    if (profile != null) {
+                    if (profile == null) {
+                        repo.ensureProfile(session)
+                    } else {
                         val syncedRole = UserRole.fromDb(profile.role)
                         if (syncedRole != session.role) {
                             val updated = session.copy(role = syncedRole)
@@ -329,9 +329,7 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
                             bookings = bundle.bookings,
                             complaints = bundle.complaints,
                             myProvider = bundle.myProvider,
-                            adminProfiles = bundle.adminProfiles,
                             activeOrderAlert = triggeredOrder ?: it.activeOrderAlert,
-                            activeOrderAlertIsDemo = if (triggeredOrder != null) false else it.activeOrderAlertIsDemo,
                             customerStatusNotification = statusNotif ?: it.customerStatusNotification,
                             voiceAnnouncement = spokenUpdate ?: it.voiceAnnouncement,
                         )
@@ -344,7 +342,7 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
     // ---------- Navigation & UI ----------
     fun selectTab(tab: MainTab) {
         _uiState.update { it.copy(currentTab = tab, showSupportScreen = false) }
-        if (tab == MainTab.BOOKINGS || tab == MainTab.PROVIDER || tab == MainTab.ADMIN) {
+        if (tab == MainTab.BOOKINGS || tab == MainTab.PROVIDER) {
             refreshAll(silent = true)
         }
     }
@@ -453,51 +451,7 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun dismissOrderAlert() {
-        _uiState.update { it.copy(activeOrderAlert = null, activeOrderAlertIsDemo = false) }
-    }
-
-    fun triggerTestOrderAlert() {
-        val state = _uiState.value
-        val loc = state.activeLocation
-        val city = loc.cityOrVillage.ifBlank { state.myProvider?.cityOrVillage ?: "Lucknow" }
-        val district = loc.district.ifBlank { state.myProvider?.district ?: "Lucknow" }
-        val pin = loc.pincode.ifBlank { state.myProvider?.pincode ?: "226001" }
-        val sampleCat = state.activeCategories.firstOrNull()
-        val demoBooking = Booking(
-            id = 9999L,
-            customerId = "demo_customer",
-            providerId = state.session?.userId,
-            providerName = state.myProvider?.businessName ?: "Your Service",
-            providerPhone = state.myProvider?.phone ?: "",
-            categorySlug = sampleCat?.slug ?: "electrician",
-            serviceNameEn = sampleCat?.nameEn ?: "Electrician",
-            serviceNameHi = sampleCat?.nameHi ?: "इलेक्ट्रीशियन",
-            bookingType = "instant",
-            scheduledDate = "Today",
-            scheduledTime = "ASAP",
-            status = BookingStatus.PENDING,
-            priceInr = sampleCat?.basePriceInr ?: 199.0,
-            discountInr = 0.0,
-            commissionInr = 0.0,
-            finalPriceInr = sampleCat?.basePriceInr ?: 199.0,
-            couponCode = "",
-            paymentMethod = "cash",
-            paymentStatus = "pending",
-            customerName = "Ramesh Kumar",
-            customerPhone = "+919876543210",
-            state = loc.state.ifBlank { "Uttar Pradesh" },
-            district = district,
-            tehsil = loc.tehsil,
-            cityOrVillage = city,
-            locality = loc.locality.ifBlank { "Main Market" },
-            pincode = pin,
-            addressLine = "Near Gandhi Chowk",
-            notes = "Urgent fan & switch board repair",
-            cancelReason = "",
-            ratingSubmitted = false,
-            createdAt = "",
-        )
-        _uiState.update { it.copy(activeOrderAlert = demoBooking, activeOrderAlertIsDemo = true) }
+        _uiState.update { it.copy(activeOrderAlert = null) }
     }
 
     // ---------- Auth ----------
@@ -577,49 +531,12 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
                     bookings = emptyList(),
                     complaints = emptyList(),
                     myProvider = null,
-                    adminProfiles = emptyList(),
                     activeOrderAlert = null,
-                    activeOrderAlertIsDemo = false,
                     currentTab = MainTab.HOME,
                     showSupportScreen = false,
                 )
             }
             refreshAll(silent = true)
-        }
-    }
-
-    fun claimFirstAdmin() {
-        val session = _uiState.value.session ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            repo.claimFirstAdmin(session.accessToken)
-                .onSuccess { claimed ->
-                    if (claimed) {
-                        val updated = session.copy(role = UserRole.ADMIN)
-                        store.saveSession(updated)
-                        _uiState.update {
-                            it.copy(
-                                session = updated,
-                                hasAdmin = true,
-                                isBusy = false,
-                                currentTab = MainTab.ADMIN,
-                                snackbarMessage = "Super Admin access activated!",
-                            )
-                        }
-                        refreshAll(silent = true)
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                hasAdmin = true,
-                                isBusy = false,
-                                snackbarMessage = "An admin already exists for this marketplace.",
-                            )
-                        }
-                    }
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(isBusy = false, snackbarMessage = err.message) }
-                }
         }
     }
 
@@ -892,115 +809,6 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
                     refreshAll(silent = true)
                 }
                 .onFailure { err -> showMessage(err.message ?: "Update failed") }
-        }
-    }
-
-    // ---------- Super Admin Actions ----------
-    fun adminVerifyProvider(providerId: Long, status: VerificationStatus, note: String = "") {
-        val session = _uiState.value.session ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            repo.adminVerifyProvider(session.accessToken, providerId, status, note)
-                .onSuccess {
-                    _uiState.update { it.copy(isBusy = false, snackbarMessage = "Provider marked ${status.dbValue}") }
-                    refreshAll(silent = true)
-                }
-                .onFailure { err -> _uiState.update { it.copy(isBusy = false, snackbarMessage = err.message) } }
-        }
-    }
-
-    fun adminAddCategory(nameEn: String, nameHi: String, price: Double, desc: String, iconKey: String) {
-        val session = _uiState.value.session ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            repo.adminAddCategory(session.accessToken, nameEn, nameHi, price, desc, iconKey)
-                .onSuccess {
-                    _uiState.update { it.copy(isBusy = false, snackbarMessage = "Service category added!") }
-                    refreshAll(silent = true)
-                }
-                .onFailure { err -> _uiState.update { it.copy(isBusy = false, snackbarMessage = err.message) } }
-        }
-    }
-
-    fun adminUpdateCategory(categoryId: Long, price: Double? = null, isActive: Boolean? = null) {
-        val session = _uiState.value.session ?: return
-        viewModelScope.launch {
-            repo.adminUpdateCategory(session.accessToken, categoryId, price, isActive)
-                .onSuccess {
-                    showMessage("Category updated")
-                    refreshAll(silent = true)
-                }
-                .onFailure { err -> showMessage(err.message ?: "Update failed") }
-        }
-    }
-
-    fun adminAddLocation(
-        state: String,
-        district: String,
-        tehsil: String,
-        placeName: String,
-        placeType: String,
-        pincode: String,
-    ) {
-        val session = _uiState.value.session ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            repo.adminAddLocation(session.accessToken, state, district, tehsil, placeName, placeType, pincode)
-                .onSuccess {
-                    _uiState.update { it.copy(isBusy = false, snackbarMessage = "Location added!") }
-                    refreshAll(silent = true)
-                }
-                .onFailure { err -> _uiState.update { it.copy(isBusy = false, snackbarMessage = err.message) } }
-        }
-    }
-
-    fun adminAddCoupon(code: String, titleEn: String, titleHi: String, pct: Double, maxDisc: Double, minOrder: Double) {
-        val session = _uiState.value.session ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            repo.adminAddCoupon(session.accessToken, code, titleEn, titleHi, pct, maxDisc, minOrder)
-                .onSuccess {
-                    _uiState.update { it.copy(isBusy = false, snackbarMessage = "Coupon $code created!") }
-                    refreshAll(silent = true)
-                }
-                .onFailure { err -> _uiState.update { it.copy(isBusy = false, snackbarMessage = err.message) } }
-        }
-    }
-
-    fun adminToggleCoupon(id: Long, active: Boolean) {
-        val session = _uiState.value.session ?: return
-        viewModelScope.launch {
-            repo.adminToggleCoupon(session.accessToken, id, active)
-                .onSuccess {
-                    showMessage("Coupon updated")
-                    refreshAll(silent = true)
-                }
-                .onFailure { err -> showMessage(err.message ?: "Failed") }
-        }
-    }
-
-    fun adminUpdateSettings(settings: MarketplaceSettings) {
-        val session = _uiState.value.session ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            repo.adminUpdateSettings(session.accessToken, settings)
-                .onSuccess { saved ->
-                    _uiState.update { it.copy(isBusy = false, settings = saved, snackbarMessage = "Settings saved!") }
-                }
-                .onFailure { err -> _uiState.update { it.copy(isBusy = false, snackbarMessage = err.message) } }
-        }
-    }
-
-    fun adminResolveComplaint(id: Long, status: String, reply: String) {
-        val session = _uiState.value.session ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            repo.adminResolveComplaint(session.accessToken, id, status, reply)
-                .onSuccess {
-                    _uiState.update { it.copy(isBusy = false, snackbarMessage = "Complaint updated") }
-                    refreshAll(silent = true)
-                }
-                .onFailure { err -> _uiState.update { it.copy(isBusy = false, snackbarMessage = err.message) } }
         }
     }
 }

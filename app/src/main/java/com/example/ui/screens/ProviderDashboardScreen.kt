@@ -126,7 +126,6 @@ fun ProviderDashboardScreen(
     onToggleAvailability: (Boolean, String?) -> Unit,
     onUpdateJobStatus: (bookingId: Long, status: BookingStatus, assignToMe: Boolean) -> Unit,
     onToggleVoiceAlerts: (Boolean) -> Unit = {},
-    onTestOrderAlert: () -> Unit = {},
 ) {
     val lang = state.lang
     val session = state.session
@@ -191,35 +190,7 @@ fun ProviderDashboardScreen(
                 voiceAlertsEnabled = state.voiceAlertsEnabled,
                 onToggleAvailability = { avail -> onToggleAvailability(avail, provider.workingHours) },
                 onToggleVoiceAlerts = onToggleVoiceAlerts,
-                onTestOrderAlert = onTestOrderAlert,
             )
-        } else {
-            Surface(
-                color = BrandOrangeContainer,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        AppStrings.t(lang, "Preview Ola/Uber order bell & voice", "ऑर्डर घंटी और आवाज़ टेस्ट करें"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = BrandOrangeDeep,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Button(
-                        onClick = onTestOrderAlert,
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandOrangeAccent),
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("test_order_alert_button"),
-                    ) {
-                        Text(AppStrings.t(lang, "Test Alert", "टेस्ट अलर्ट"))
-                    }
-                }
-            }
         }
 
         ScrollableTabRow(
@@ -342,7 +313,6 @@ private fun ProviderSummaryStrip(
     voiceAlertsEnabled: Boolean,
     onToggleAvailability: (Boolean) -> Unit,
     onToggleVoiceAlerts: (Boolean) -> Unit,
-    onTestOrderAlert: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -404,30 +374,22 @@ private fun ProviderSummaryStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (voiceAlertsEnabled) {
-                        AppStrings.t(lang, "Order Sound & Voice: ON", "ऑर्डर घंटी व आवाज़: चालू")
-                    } else {
-                        AppStrings.t(lang, "Order Sound & Voice: OFF", "ऑर्डर घंटी व आवाज़: बंद")
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (voiceAlertsEnabled) BrandGreenSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.width(6.dp))
-                Switch(
-                    checked = voiceAlertsEnabled,
-                    onCheckedChange = onToggleVoiceAlerts,
-                    modifier = Modifier.testTag("provider_voice_alert_switch"),
-                )
-            }
-            OutlinedButton(
-                onClick = onTestOrderAlert,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("test_order_alert_button"),
-            ) {
-                Text(AppStrings.t(lang, "Test Alert", "टेस्ट अलर्ट"))
-            }
+            Text(
+                text = if (voiceAlertsEnabled) {
+                    AppStrings.t(lang, "Order Sound & Voice: ON", "ऑर्डर घंटी व आवाज़: चालू")
+                } else {
+                    AppStrings.t(lang, "Order Sound & Voice: OFF", "ऑर्डर घंटी व आवाज़: बंद")
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (voiceAlertsEnabled) BrandGreenSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = voiceAlertsEnabled,
+                onCheckedChange = onToggleVoiceAlerts,
+                modifier = Modifier.testTag("provider_voice_alert_switch"),
+            )
         }
     }
 }
@@ -559,8 +521,14 @@ private fun ProviderJobsList(
                         )
                     }
 
-                    // Customer Contact buttons
+                    // Customer Contact buttons with visible real phone number
                     if (booking.customerPhone.isNotBlank()) {
+                        Text(
+                            text = "📞 ${booking.customerPhone}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = BrandBluePrimary,
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = { launchDialer(context, booking.customerPhone) },
@@ -817,7 +785,7 @@ private fun ProviderRegistrationForm(
                         OutlinedTextField(
                             value = whatsapp,
                             onValueChange = { whatsapp = it.filter { ch -> ch.isDigit() }.take(10) },
-                            label = { Text(AppStrings.t(lang, "WhatsApp", "व्हाट्सएप")) },
+                            label = { Text(AppStrings.t(lang, "WhatsApp Chat *", "व्हाट्सएप चैट *")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                             singleLine = true,
                             modifier = Modifier.weight(1f),

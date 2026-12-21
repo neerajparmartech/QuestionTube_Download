@@ -13,6 +13,28 @@ drop table if exists public.chat_messages cascade;
 drop table if exists public.withdrawal_requests cascade;
 drop table if exists public.profiles cascade;
 
+-- 1b. Remove any leftover QuestionTube triggers on auth.users that try to write to dropped public.profiles
+drop trigger if exists on_auth_user_created on auth.users;
+drop trigger if exists trg_handle_new_user on auth.users;
+drop trigger if exists handle_new_user_trigger on auth.users;
+do $$
+declare r record;
+begin
+  for r in
+    select t.tgname
+    from pg_trigger t
+    join pg_proc p on p.oid = t.tgfoid
+    join pg_namespace n on n.oid = p.pronamespace
+    where t.tgrelid = 'auth.users'::regclass
+      and not t.tgisinternal
+      and n.nspname = 'public'
+      and t.tgname <> 'trg_gs_auth_user_created'
+  loop
+    execute format('drop trigger if exists %I on auth.users', r.tgname);
+  end loop;
+end $$;
+drop function if exists public.handle_new_user() cascade;
+
 -- 2. GharSeva Core Tables
 create table if not exists public.gs_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -212,11 +234,18 @@ begin
     return false;
   end if;
 
+  perform set_config('app.gs_allow_admin_bootstrap', 'true', true);
+
   update public.gs_profiles
   set role = 'admin'
   where id = auth.uid();
 
-  return found;
+  perform set_config('app.gs_allow_admin_bootstrap', 'false', true);
+
+  return exists (
+    select 1 from public.gs_profiles
+    where id = auth.uid() and role = 'admin'
+  );
 end;
 $$;
 
@@ -228,6 +257,13 @@ security definer
 set search_path = public
 as $$
 begin
+  -- Allow trusted first-admin bootstrap RPC, service_role, and SQL Editor (auth.role() is null)
+  if current_setting('app.gs_allow_admin_bootstrap', true) = 'true'
+     or auth.role() = 'service_role'
+     or auth.role() is null then
+    return new;
+  end if;
+
   if tg_op = 'INSERT' and new.role = 'admin' and not public.gs_is_admin() then
     new.role := 'customer';
   elsif tg_op = 'UPDATE' and new.role <> old.role and not public.gs_is_admin() then
@@ -380,7 +416,36 @@ create policy "gs_profiles_insert" on public.gs_profiles for insert to authentic
   with check (auth.uid() = id);
 drop policy if exists "gs_profiles_update" on public.gs_profiles;
 create policy "gs_profiles_update" on public.gs_profiles for update to authenticated
-  using (auth.uid() = id or public.gs_is_admin());
+  using (auth.uid() = id or public.gs_is_admin())
+  with check (auth.uid() = id or public.gs_is_admin());
+
+-- Auto-create gs_profiles row whenever a new Supabase auth user signs up
+create or replace function public.gs_handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.gs_profiles (id, role, phone, full_name, preferred_lang)
+  values (
+    new.id,
+    case when coalesce(new.raw_user_meta_data->>'role', 'customer') = 'provider' then 'provider' else 'customer' end,
+    coalesce(new.raw_user_meta_data->>'phone', ''),
+    coalesce(nullif(new.raw_user_meta_data->>'full_name', ''), 'GharSeva User'),
+    'hi'
+  )
+  on conflict (id) do nothing;
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_gs_auth_user_created on auth.users;
+create trigger trg_gs_auth_user_created
+  after insert on auth.users
+  for each row execute function public.gs_handle_new_user();
 
 -- Settings
 drop policy if exists "gs_settings_read" on public.gs_settings;
@@ -471,9 +536,9 @@ drop policy if exists "gs_coupons_admin" on public.gs_coupons;
 create policy "gs_coupons_admin" on public.gs_coupons for all to authenticated
   using (public.gs_is_admin()) with check (public.gs_is_admin());
 
--- 7. Seed Default Settings
+-- 7. Seed Default Settings (set your real support phone & WhatsApp in Supabase Table Editor)
 insert into public.gs_settings (id, default_commission_percent, marketplace_free_mode, support_phone, support_whatsapp)
-values (1, 0.00, true, '+919999999999', '919999999999')
+values (1, 0.00, true, '', '')
 on conflict (id) do nothing;
 
 -- 8. Seed 22+ All-India Home Service Categories

@@ -21,17 +21,6 @@ interface SupabaseApi {
     @POST("auth/v1/token?grant_type=refresh_token")
     suspend fun refreshToken(@Body body: RefreshTokenRequest): Response<AuthResponseDto>
 
-    // ---------- RPC ----------
-    @POST("rest/v1/rpc/gs_has_admin")
-    suspend fun hasAdmin(
-        @Header("Authorization") authHeader: String? = null,
-    ): Response<Boolean>
-
-    @POST("rest/v1/rpc/gs_claim_first_admin")
-    suspend fun claimFirstAdmin(
-        @Header("Authorization") authHeader: String,
-    ): Response<Boolean>
-
     // ---------- Profiles ----------
     @GET("rest/v1/gs_profiles")
     suspend fun getProfiles(
@@ -65,14 +54,6 @@ interface SupabaseApi {
         @Query("id") idFilter: String = "eq.1",
     ): Response<List<GsSettingsDto>>
 
-    @Headers("Prefer: return=representation")
-    @PATCH("rest/v1/gs_settings")
-    suspend fun updateSettings(
-        @Header("Authorization") authHeader: String,
-        @Query("id") idFilter: String = "eq.1",
-        @Body body: GsSettingsPatchRequest,
-    ): Response<List<GsSettingsDto>>
-
     // ---------- Categories ----------
     @GET("rest/v1/gs_service_categories")
     suspend fun getCategories(
@@ -82,21 +63,6 @@ interface SupabaseApi {
         @Query("limit") limit: Int = 200,
     ): Response<List<GsCategoryDto>>
 
-    @Headers("Prefer: return=representation")
-    @POST("rest/v1/gs_service_categories")
-    suspend fun createCategory(
-        @Header("Authorization") authHeader: String,
-        @Body body: GsCategoryCreateRequest,
-    ): Response<List<GsCategoryDto>>
-
-    @Headers("Prefer: return=representation")
-    @PATCH("rest/v1/gs_service_categories")
-    suspend fun updateCategory(
-        @Header("Authorization") authHeader: String,
-        @Query("id") idFilter: String,
-        @Body body: GsCategoryPatchRequest,
-    ): Response<List<GsCategoryDto>>
-
     // ---------- Locations ----------
     @GET("rest/v1/gs_locations")
     suspend fun getLocations(
@@ -104,13 +70,6 @@ interface SupabaseApi {
         @Query("select") select: String = "*",
         @Query("order") order: String = "state.asc,district.asc,place_name.asc",
         @Query("limit") limit: Int = 300,
-    ): Response<List<GsLocationDto>>
-
-    @Headers("Prefer: return=representation")
-    @POST("rest/v1/gs_locations")
-    suspend fun createLocation(
-        @Header("Authorization") authHeader: String,
-        @Body body: GsLocationCreateRequest,
     ): Response<List<GsLocationDto>>
 
     // ---------- Providers ----------
@@ -197,14 +156,6 @@ interface SupabaseApi {
         @Body body: GsComplaintCreateRequest,
     ): Response<List<GsComplaintDto>>
 
-    @Headers("Prefer: return=representation")
-    @PATCH("rest/v1/gs_complaints")
-    suspend fun updateComplaint(
-        @Header("Authorization") authHeader: String,
-        @Query("id") idFilter: String,
-        @Body body: GsComplaintPatchRequest,
-    ): Response<List<GsComplaintDto>>
-
     // ---------- Coupons ----------
     @GET("rest/v1/gs_coupons")
     suspend fun getCoupons(
@@ -212,20 +163,5 @@ interface SupabaseApi {
         @Query("select") select: String = "*",
         @Query("order") order: String = "created_at.desc",
         @Query("limit") limit: Int = 100,
-    ): Response<List<GsCouponDto>>
-
-    @Headers("Prefer: return=representation")
-    @POST("rest/v1/gs_coupons")
-    suspend fun createCoupon(
-        @Header("Authorization") authHeader: String,
-        @Body body: GsCouponCreateRequest,
-    ): Response<List<GsCouponDto>>
-
-    @Headers("Prefer: return=representation")
-    @PATCH("rest/v1/gs_coupons")
-    suspend fun updateCoupon(
-        @Header("Authorization") authHeader: String,
-        @Query("id") idFilter: String,
-        @Body body: GsCouponPatchRequest,
     ): Response<List<GsCouponDto>>
 }

@@ -151,14 +151,18 @@ fun BookingsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(state.myCustomerBookings, key = { it.id }) { booking ->
+                    val contactCall = booking.providerPhone.ifBlank { state.settings.supportPhone }
+                    val contactWa = booking.providerPhone.ifBlank { state.settings.supportWhatsapp }
                     CustomerBookingCard(
                         booking = booking,
+                        contactPhone = contactCall,
+                        contactWhatsapp = contactWa,
                         lang = lang,
-                        onCall = { launchDialer(context, booking.providerPhone.ifBlank { state.settings.supportPhone }) },
+                        onCall = { launchDialer(context, contactCall) },
                         onWhatsApp = {
                             launchWhatsApp(
                                 context,
-                                booking.providerPhone.ifBlank { state.settings.supportWhatsapp },
+                                contactWa,
                                 "Namaste, Booking #${booking.id} (${booking.serviceNameEn}) ke baare mein baat karni hai.",
                             )
                         },
@@ -264,6 +268,8 @@ fun BookingsScreen(
 @Composable
 private fun CustomerBookingCard(
     booking: Booking,
+    contactPhone: String,
+    contactWhatsapp: String,
     lang: AppLang,
     onCall: () -> Unit,
     onWhatsApp: () -> Unit,
@@ -327,16 +333,30 @@ private fun CustomerBookingCard(
 
             HorizontalDivider()
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onCall, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(AppStrings.call(lang))
+            if (contactPhone.isNotBlank() || contactWhatsapp.isNotBlank()) {
+                if (contactPhone.isNotBlank()) {
+                    Text(
+                        text = "📞 $contactPhone" + if (booking.providerPhone.isBlank()) " (${AppStrings.t(lang, "Support", "सहायता")})" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = BrandBluePrimary,
+                    )
                 }
-                OutlinedButton(onClick = onWhatsApp, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Icon(Icons.Filled.Chat, contentDescription = null, tint = BrandGreenSuccess, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(AppStrings.whatsapp(lang))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (contactPhone.isNotBlank()) {
+                        OutlinedButton(onClick = onCall, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(AppStrings.call(lang))
+                        }
+                    }
+                    if (contactWhatsapp.isNotBlank()) {
+                        OutlinedButton(onClick = onWhatsApp, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Icon(Icons.Filled.Chat, contentDescription = null, tint = BrandGreenSuccess, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(AppStrings.whatsapp(lang))
+                        }
+                    }
                 }
             }
 

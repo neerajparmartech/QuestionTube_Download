@@ -468,7 +468,53 @@ fun HomeScreen(
         }
 
         val providers = state.nearbyApprovedProviders
-        if (providers.isEmpty()) {
+        if (!state.hasSelectedLocation) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.LocationOn,
+                            contentDescription = null,
+                            tint = BrandOrangeAccent,
+                            modifier = Modifier.size(34.dp),
+                        )
+                        Text(
+                            text = AppStrings.t(
+                                lang,
+                                "Select your city, town or village to see only local verified providers.",
+                                "सिर्फ अपने शहर, कस्बे या गाँव के सत्यापित कारीगर देखने के लिए लोकेशन चुनें।",
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = onOpenLocation,
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandBluePrimary),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("home_select_city_button"),
+                        ) {
+                            Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(AppStrings.t(lang, "Select Your City / Village", "अपना शहर / गाँव चुनें"))
+                        }
+                    }
+                }
+            }
+        } else if (providers.isEmpty()) {
+            val activeCity = state.activeLocation.cityOrVillage
+                .ifBlank { state.activeLocation.district }
+                .ifBlank { state.activeLocation.pincode }
+                .ifBlank { state.activeLocation.state }
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -492,8 +538,8 @@ fun HomeScreen(
                         Text(
                             text = AppStrings.t(
                                 lang,
-                                "No verified providers in this filter yet — you can still book and we'll notify local pros!",
-                                "अभी इस क्षेत्र में कोई सत्यापित कारीगर नहीं दिखा — आप फिर भी बुकिंग कर सकते हैं!",
+                                "No verified providers in $activeCity yet. You can still book and local pros will be notified!",
+                                "$activeCity में अभी कोई सत्यापित कारीगर उपलब्ध नहीं है। आप फिर भी बुकिंग कर सकते हैं!",
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -503,12 +549,11 @@ fun HomeScreen(
             }
         } else {
             items(providers.take(15), key = { it.id }) { provider ->
-                val isLocal = state.activeLocation.state.isNotBlank() && provider.servesLocation(state.activeLocation)
                 val firstCat = state.activeCategories.firstOrNull { it.slug in provider.categories }
                     ?: state.activeCategories.firstOrNull()
                 ProviderMarketplaceCard(
                     provider = provider,
-                    isLocalMatch = isLocal,
+                    isLocalMatch = true,
                     lang = lang,
                     categories = state.activeCategories,
                     onCall = { launchDialer(context, provider.phone) },
@@ -857,22 +902,43 @@ fun ProviderMarketplaceCard(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onCall,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            val contactPhone = provider.phone.trim()
+            val contactWhatsapp = provider.whatsapp.trim().ifBlank { contactPhone }
+            if (contactPhone.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(AppStrings.call(lang), maxLines = 1)
+                    Icon(Icons.Filled.Call, contentDescription = null, tint = BrandBluePrimary, modifier = Modifier.size(15.dp))
+                    Text(
+                        text = contactPhone + if (contactWhatsapp.isNotBlank() && contactWhatsapp != contactPhone) " • WA: $contactWhatsapp" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
-                OutlinedButton(
-                    onClick = onWhatsApp,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Filled.Chat, contentDescription = null, tint = BrandGreenSuccess, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(AppStrings.whatsapp(lang), maxLines = 1)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (contactPhone.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = onCall,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(AppStrings.call(lang), maxLines = 1)
+                    }
+                }
+                if (contactWhatsapp.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = onWhatsApp,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Filled.Chat, contentDescription = null, tint = BrandGreenSuccess, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(AppStrings.whatsapp(lang), maxLines = 1)
+                    }
                 }
                 Button(
                     onClick = onBook,

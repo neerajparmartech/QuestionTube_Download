@@ -5,16 +5,10 @@ import com.example.data.remote.AuthSignUpRequest
 import com.example.data.remote.GsBookingCreateRequest
 import com.example.data.remote.GsBookingDto
 import com.example.data.remote.GsBookingPatchRequest
-import com.example.data.remote.GsCategoryCreateRequest
 import com.example.data.remote.GsCategoryDto
-import com.example.data.remote.GsCategoryPatchRequest
 import com.example.data.remote.GsComplaintCreateRequest
 import com.example.data.remote.GsComplaintDto
-import com.example.data.remote.GsComplaintPatchRequest
-import com.example.data.remote.GsCouponCreateRequest
 import com.example.data.remote.GsCouponDto
-import com.example.data.remote.GsCouponPatchRequest
-import com.example.data.remote.GsLocationCreateRequest
 import com.example.data.remote.GsLocationDto
 import com.example.data.remote.GsProfileDto
 import com.example.data.remote.GsProfilePatchRequest
@@ -25,12 +19,10 @@ import com.example.data.remote.GsProviderUpsertRequest
 import com.example.data.remote.GsReviewCreateRequest
 import com.example.data.remote.GsReviewDto
 import com.example.data.remote.GsSettingsDto
-import com.example.data.remote.GsSettingsPatchRequest
 import com.example.data.remote.RefreshTokenRequest
 import com.example.data.remote.SupabaseApi
 import com.example.data.remote.SupabaseClient
 import com.example.data.remote.SupabaseConfig
-import com.example.domain.model.AdminProfileItem
 import com.example.domain.model.AppLang
 import com.example.domain.model.Booking
 import com.example.domain.model.BookingStatus
@@ -55,14 +47,12 @@ data class MarketplaceSnapshot(
     val coupons: List<CouponItem>,
     val settings: MarketplaceSettings,
     val reviews: List<ReviewItem>,
-    val hasAdmin: Boolean,
 )
 
 data class AuthBundle(
     val bookings: List<Booking>,
     val complaints: List<ComplaintItem>,
     val myProvider: ServiceProvider?,
-    val adminProfiles: List<AdminProfileItem>,
 )
 
 class GharSevaRepository(
@@ -158,7 +148,7 @@ class GharSevaRepository(
             )
             if (!profileRes.isSuccessful) {
                 val err = SupabaseClient.parseErrorMessage(profileRes.errorBody()?.string(), "Could not save profile.")
-                throw IllegalStateException(err)
+                throw IllegalStateException("Profile save failed (${profileRes.code()}): $err")
             }
 
             UserSession(
@@ -194,7 +184,29 @@ class GharSevaRepository(
             val token = body.accessToken ?: throw IllegalStateException("Missing access token.")
             val userId = body.user?.id ?: throw IllegalStateException("Missing user ID.")
 
-            val profile = fetchMyProfile(token, userId).getOrNull()
+            var profile = fetchMyProfile(token, userId).getOrNull()
+            if (profile == null) {
+                val metaName = body.user?.userMetadata?.get("full_name")?.toString()?.trim().orEmpty()
+                    .ifBlank { "GharSeva User" }
+                val metaRole = UserRole.fromDb(body.user?.userMetadata?.get("role")?.toString())
+                    .takeIf { it != UserRole.ADMIN } ?: UserRole.CUSTOMER
+                val metaPhone = body.user?.userMetadata?.get("phone")?.toString()?.trim().orEmpty()
+                    .ifBlank { "+91$mobile" }
+                val createRes = api.upsertProfile(
+                    authHeader = bearer(token),
+                    body = GsProfileUpsertRequest(
+                        id = userId,
+                        role = metaRole.dbValue,
+                        phone = metaPhone,
+                        fullName = metaName,
+                        preferredLang = fallbackLang.code,
+                    ),
+                )
+                if (createRes.isSuccessful) {
+                    profile = createRes.body()?.firstOrNull()
+                }
+            }
+
             val role = UserRole.fromDb(profile?.role)
             val lang = if (profile?.preferredLang == AppLang.ENGLISH.code) AppLang.ENGLISH
             else if (profile?.preferredLang == AppLang.HINDI.code) AppLang.HINDI
@@ -222,6 +234,31 @@ class GharSevaRepository(
                 accessToken = token,
                 refreshToken = body.refreshToken.orEmpty(),
             )
+        }
+    }
+
+    suspend fun ensureProfile(session: UserSession): Result<GsProfileDto?> = withContext(Dispatchers.IO) {
+        runCatching {
+            val res = api.upsertProfile(
+                authHeader = bearer(session.accessToken),
+                body = GsProfileUpsertRequest(
+                    id = session.userId,
+                    role = if (session.role == UserRole.ADMIN) UserRole.CUSTOMER.dbValue else session.role.dbValue,
+                    phone = session.phone,
+                    fullName = session.fullName.ifBlank { "GharSeva User" },
+                    preferredLang = session.preferredLang.code,
+                    state = session.location.state,
+                    district = session.location.district,
+                    tehsil = session.location.tehsil,
+                    cityOrVillage = session.location.cityOrVillage,
+                    locality = session.location.locality,
+                    pincode = session.location.pincode,
+                    addressLine = session.location.addressLine,
+                    latitude = session.location.latitude,
+                    longitude = session.location.longitude,
+                ),
+            )
+            if (res.isSuccessful) res.body()?.firstOrNull() else null
         }
     }
 
@@ -284,17 +321,6 @@ class GharSevaRepository(
         }
     }
 
-    suspend fun claimFirstAdmin(token: String): Result<Boolean> = withContext(Dispatchers.IO) {
-        runCatching {
-            val res = api.claimFirstAdmin(bearer(token))
-            if (!res.isSuccessful) {
-                val msg = SupabaseClient.parseErrorMessage(res.errorBody()?.string(), "Could not claim admin role.")
-                throw IllegalStateException(msg)
-            }
-            res.body() == true
-        }
-    }
-
     // ---------- Public Marketplace Data ----------
     suspend fun fetchMarketplace(accessToken: String?): Result<MarketplaceSnapshot> = withContext(Dispatchers.IO) {
         runCatching {
@@ -310,7 +336,6 @@ class GharSevaRepository(
             val couponsRes = api.getCoupons(authHeader = auth)
             val settingsRes = api.getSettings(authHeader = auth)
             val reviewsRes = api.getReviews(authHeader = auth)
-            val hasAdminRes = runCatching { api.hasAdmin(authHeader = auth) }.getOrNull()
 
             MarketplaceSnapshot(
                 categories = catsRes.body().orEmpty().mapNotNull(::toCategory),
@@ -319,7 +344,6 @@ class GharSevaRepository(
                 coupons = couponsRes.body().orEmpty().mapNotNull(::toCoupon),
                 settings = settingsRes.body()?.firstOrNull()?.let(::toSettings) ?: MarketplaceSettings(),
                 reviews = reviewsRes.body().orEmpty().mapNotNull(::toReview),
-                hasAdmin = hasAdminRes?.takeIf { it.isSuccessful }?.body() ?: true,
             )
         }
     }
@@ -331,16 +355,10 @@ class GharSevaRepository(
             val bookingsRes = api.getBookings(authHeader = auth)
             val complaintsRes = api.getComplaints(authHeader = auth)
             val myProvRes = api.getProviders(authHeader = auth, userIdFilter = "eq.${session.userId}", limit = 1)
-            val adminProfiles = if (session.role == UserRole.ADMIN) {
-                api.getProfiles(authHeader = auth, limit = 250).body().orEmpty().mapNotNull(::toAdminProfile)
-            } else {
-                emptyList()
-            }
             AuthBundle(
                 bookings = bookingsRes.body().orEmpty().mapNotNull(::toBooking),
                 complaints = complaintsRes.body().orEmpty().mapNotNull(::toComplaint),
                 myProvider = myProvRes.body()?.firstOrNull()?.let(::toProvider),
-                adminProfiles = adminProfiles,
             )
         }
     }
@@ -601,177 +619,6 @@ class GharSevaRepository(
         }
     }
 
-    // ---------- Admin Actions ----------
-    suspend fun adminVerifyProvider(
-        token: String,
-        providerId: Long,
-        status: VerificationStatus,
-        adminNote: String,
-    ): Result<ServiceProvider> = withContext(Dispatchers.IO) {
-        runCatching {
-            val res = api.updateProvider(
-                authHeader = bearer(token),
-                idFilter = "eq.$providerId",
-                body = GsProviderPatchRequest(verificationStatus = status.dbValue, adminNote = adminNote.trim()),
-            )
-            if (!res.isSuccessful) {
-                throw IllegalStateException(SupabaseClient.parseErrorMessage(res.errorBody()?.string(), "Verification update failed."))
-            }
-            toProvider(res.body()?.firstOrNull() ?: throw IllegalStateException("Provider missing."))!!
-        }
-    }
-
-    suspend fun adminAddCategory(
-        token: String,
-        nameEn: String,
-        nameHi: String,
-        priceInr: Double,
-        descriptionEn: String,
-        iconKey: String,
-    ): Result<ServiceCategory> = withContext(Dispatchers.IO) {
-        runCatching {
-            require(nameEn.isNotBlank() && nameHi.isNotBlank()) { "Enter English and Hindi names." }
-            require(priceInr >= 0) { "Enter a valid price." }
-            val res = api.createCategory(
-                authHeader = bearer(token),
-                body = GsCategoryCreateRequest(
-                    slug = slugify(nameEn),
-                    nameEn = nameEn.trim(),
-                    nameHi = nameHi.trim(),
-                    descriptionEn = descriptionEn.trim(),
-                    descriptionHi = descriptionEn.trim(),
-                    iconKey = iconKey,
-                    basePriceInr = priceInr,
-                ),
-            )
-            if (!res.isSuccessful) {
-                throw IllegalStateException(SupabaseClient.parseErrorMessage(res.errorBody()?.string(), "Category add failed."))
-            }
-            toCategory(res.body()?.firstOrNull() ?: throw IllegalStateException("Empty category."))!!
-        }
-    }
-
-    suspend fun adminUpdateCategory(
-        token: String,
-        categoryId: Long,
-        priceInr: Double? = null,
-        isActive: Boolean? = null,
-    ): Result<ServiceCategory> = withContext(Dispatchers.IO) {
-        runCatching {
-            val res = api.updateCategory(
-                authHeader = bearer(token),
-                idFilter = "eq.$categoryId",
-                body = GsCategoryPatchRequest(basePriceInr = priceInr, isActive = isActive),
-            )
-            if (!res.isSuccessful) {
-                throw IllegalStateException(SupabaseClient.parseErrorMessage(res.errorBody()?.string(), "Category update failed."))
-            }
-            toCategory(res.body()?.firstOrNull() ?: throw IllegalStateException("Missing category."))!!
-        }
-    }
-
-    suspend fun adminAddLocation(
-        token: String,
-        state: String,
-        district: String,
-        tehsil: String,
-        placeName: String,
-        placeType: String,
-        pincode: String,
-    ): Result<LocationDirectoryItem> = withContext(Dispatchers.IO) {
-        runCatching {
-            require(state.isNotBlank() && district.isNotBlank() && placeName.isNotBlank()) { "Fill state, district, and place name." }
-            require(pincode.length == 6 && pincode.all { it.isDigit() }) { "Enter valid 6-digit PIN code." }
-            val res = api.createLocation(
-                authHeader = bearer(token),
-                body = GsLocationCreateRequest(
-                    state = state.trim(),
-                    district = district.trim(),
-                    tehsil = tehsil.trim(),
-                    placeName = placeName.trim(),
-                    placeType = placeType,
-                    pincode = pincode.trim(),
-                ),
-            )
-            if (!res.isSuccessful) {
-                throw IllegalStateException(SupabaseClient.parseErrorMessage(res.errorBody()?.string(), "Location add failed."))
-            }
-            toLocation(res.body()?.firstOrNull() ?: throw IllegalStateException("Empty location."))!!
-        }
-    }
-
-    suspend fun adminAddCoupon(
-        token: String,
-        code: String,
-        titleEn: String,
-        titleHi: String,
-        discountPercent: Double,
-        maxDiscountInr: Double,
-        minOrderInr: Double,
-    ): Result<CouponItem> = withContext(Dispatchers.IO) {
-        runCatching {
-            val cleanCode = code.trim().uppercase().filter { it.isLetterOrDigit() }
-            require(cleanCode.length >= 3) { "Coupon code must be at least 3 chars." }
-            require(discountPercent in 1.0..90.0) { "Discount must be 1% to 90%." }
-            val res = api.createCoupon(
-                authHeader = bearer(token),
-                body = GsCouponCreateRequest(
-                    code = cleanCode,
-                    titleEn = titleEn.trim().ifBlank { "$discountPercent% Off" },
-                    titleHi = titleHi.trim().ifBlank { "$discountPercent% छूट" },
-                    discountPercent = discountPercent,
-                    maxDiscountInr = maxDiscountInr.coerceAtLeast(0.0),
-                    minOrderInr = minOrderInr.coerceAtLeast(0.0),
-                ),
-            )
-            if (!res.isSuccessful) {
-                throw IllegalStateException(SupabaseClient.parseErrorMessage(res.errorBody()?.string(), "Coupon add failed."))
-            }
-            toCoupon(res.body()?.firstOrNull() ?: throw IllegalStateException("Empty coupon."))!!
-        }
-    }
-
-    suspend fun adminToggleCoupon(token: String, id: Long, active: Boolean): Result<CouponItem> = withContext(Dispatchers.IO) {
-        runCatching {
-            val res = api.updateCoupon(bearer(token), "eq.$id", GsCouponPatchRequest(active))
-            if (!res.isSuccessful) throw IllegalStateException("Coupon toggle failed.")
-            toCoupon(res.body()?.firstOrNull() ?: throw IllegalStateException("Missing coupon."))!!
-        }
-    }
-
-    suspend fun adminUpdateSettings(token: String, settings: MarketplaceSettings): Result<MarketplaceSettings> = withContext(Dispatchers.IO) {
-        runCatching {
-            val res = api.updateSettings(
-                authHeader = bearer(token),
-                body = GsSettingsPatchRequest(
-                    defaultCommissionPercent = settings.defaultCommissionPercent.coerceIn(0.0, 50.0),
-                    marketplaceFreeMode = settings.marketplaceFreeMode,
-                    supportPhone = settings.supportPhone.trim(),
-                    supportWhatsapp = settings.supportWhatsapp.filter { it.isDigit() },
-                ),
-            )
-            if (!res.isSuccessful) throw IllegalStateException("Settings update failed.")
-            res.body()?.firstOrNull()?.let(::toSettings) ?: settings
-        }
-    }
-
-    suspend fun adminResolveComplaint(
-        token: String,
-        id: Long,
-        status: String,
-        reply: String,
-    ): Result<ComplaintItem> = withContext(Dispatchers.IO) {
-        runCatching {
-            val res = api.updateComplaint(
-                authHeader = bearer(token),
-                idFilter = "eq.$id",
-                body = GsComplaintPatchRequest(status = status, adminReply = reply.trim()),
-            )
-            if (!res.isSuccessful) throw IllegalStateException("Complaint update failed.")
-            toComplaint(res.body()?.firstOrNull() ?: throw IllegalStateException("Missing complaint."))!!
-        }
-    }
-
     // ---------- DTO Mappers ----------
     private fun toCategory(d: GsCategoryDto): ServiceCategory? {
         val id = d.id ?: return null
@@ -923,21 +770,7 @@ class GharSevaRepository(
     private fun toSettings(d: GsSettingsDto): MarketplaceSettings = MarketplaceSettings(
         defaultCommissionPercent = d.defaultCommissionPercent ?: 0.0,
         marketplaceFreeMode = d.marketplaceFreeMode ?: true,
-        supportPhone = d.supportPhone.orEmpty().ifBlank { "+919999999999" },
-        supportWhatsapp = d.supportWhatsapp.orEmpty().ifBlank { "919999999999" },
+        supportPhone = d.supportPhone.orEmpty().trim().takeUnless { it.contains("9999999999") }.orEmpty(),
+        supportWhatsapp = d.supportWhatsapp.orEmpty().trim().takeUnless { it.contains("9999999999") }.orEmpty(),
     )
-
-    private fun toAdminProfile(d: GsProfileDto): AdminProfileItem? {
-        val id = d.id ?: return null
-        return AdminProfileItem(
-            id = id,
-            role = UserRole.fromDb(d.role),
-            phone = d.phone.orEmpty(),
-            fullName = d.fullName.orEmpty(),
-            state = d.state.orEmpty(),
-            district = d.district.orEmpty(),
-            cityOrVillage = d.cityOrVillage.orEmpty(),
-            pincode = d.pincode.orEmpty(),
-        )
-    }
 }

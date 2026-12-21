@@ -107,6 +107,10 @@ class GharSevaLogicTest {
         assertTrue(provider.servesLocation(UserLocation(state = "Uttar Pradesh", district = "Lucknow")))
         // Unrelated state/district/PIN
         assertFalse(provider.servesLocation(UserLocation(state = "Maharashtra", district = "Pune", cityOrVillage = "Kothrud", pincode = "411038")))
+        // Empty location must NOT match all providers
+        assertFalse(provider.servesLocation(UserLocation()))
+        // Same city name in a different state must NOT match
+        assertFalse(provider.servesLocation(UserLocation(state = "Bihar", cityOrVillage = "Rampur")))
     }
 
     @Test

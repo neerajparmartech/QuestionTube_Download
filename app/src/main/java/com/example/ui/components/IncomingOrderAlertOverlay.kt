@@ -75,7 +75,6 @@ import kotlinx.coroutines.delay
 fun IncomingOrderAlertOverlay(
     booking: Booking,
     lang: AppLang,
-    isDemo: Boolean,
     onAccept: () -> Unit,
     onReject: () -> Unit,
     onReplayVoice: () -> Unit,
@@ -126,18 +125,6 @@ fun IncomingOrderAlertOverlay(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (isDemo) {
-                        Surface(color = BrandOrangeContainer, shape = RoundedCornerShape(999.dp)) {
-                            Text(
-                                text = AppStrings.t(lang, "TEST ALERT PREVIEW", "टेस्ट अलर्ट प्रीव्यू"),
-                                color = BrandOrangeDeep,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-
                     Box(
                         modifier = Modifier
                             .size(76.dp)
