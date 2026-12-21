@@ -211,6 +211,44 @@ class OrderAlertManager(private val context: Context) {
         runCatching { NotificationManagerCompat.from(context).notify(ORDER_NOTIFICATION_ID, notification) }
     }
 
+    fun showBackgroundOrderNotification(booking: Booking, lang: AppLang) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("booking_id", booking.id)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            booking.id.toInt().coerceAtLeast(200),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val place = listOf(booking.cityOrVillage, booking.district).filter { it.isNotBlank() }.joinToString(", ")
+        val title = if (lang == AppLang.HINDI) {
+            "नयी बुकिंग आई है! • ${formatInr(booking.finalPriceInr)}"
+        } else {
+            "New Order in $place! • ${formatInr(booking.finalPriceInr)}"
+        }
+        val text = "${booking.localizedServiceName(lang)} — ${booking.fullAddress.ifBlank { place }}"
+        val notification = NotificationCompat.Builder(context, CHANNEL_NEW_ORDERS)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setAutoCancel(true)
+            .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+            .setContentIntent(pendingIntent)
+            .setFullScreenIntent(pendingIntent, true)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(booking.id.toInt().coerceAtLeast(ORDER_NOTIFICATION_ID), notification) }
+    }
+
     fun showStatusNotification(title: String, body: String, notificationId: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

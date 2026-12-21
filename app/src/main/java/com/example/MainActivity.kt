@@ -45,7 +45,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -56,6 +58,7 @@ import com.example.domain.model.AppLang
 import com.example.domain.model.BookingStatus
 import com.example.domain.model.MainTab
 import com.example.domain.model.ThemePreference
+import com.example.domain.model.VerificationStatus
 import com.example.ui.components.BookingBottomSheet
 import com.example.ui.components.IncomingOrderAlertOverlay
 import com.example.ui.components.LocationSelectorSheet
@@ -68,6 +71,7 @@ import com.example.ui.screens.ProviderDashboardScreen
 import com.example.ui.screens.SupportScreen
 import com.example.ui.theme.GharSevaTheme
 import com.example.ui.viewmodel.GharSevaViewModel
+import com.example.util.OnlineOrderMonitorService
 import com.example.util.OrderAlertManager
 import com.example.util.VoiceSpeaker
 
@@ -91,6 +95,16 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        OnlineOrderMonitorService.isAppInForeground = true
+    }
+
+    override fun onStop() {
+        OnlineOrderMonitorService.isAppInForeground = false
+        super.onStop()
+    }
 }
 
 @Composable
@@ -101,9 +115,21 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
     val voiceSpeaker = remember { VoiceSpeaker(context) }
     val orderAlertManager = remember { OrderAlertManager(context) }
 
+    var notifPermissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { }
+    ) { granted ->
+        notifPermissionGranted = granted
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -118,9 +144,27 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
+            notifPermissionGranted = granted
             if (!granted) {
                 notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+    }
+
+    val shouldRunMonitor = state.session != null &&
+        state.isSupabaseConfigured &&
+        state.myProvider != null &&
+        state.myProvider?.isAvailable == true &&
+        state.myProvider?.verificationStatus != VerificationStatus.REJECTED &&
+        state.voiceAlertsEnabled
+
+    LaunchedEffect(shouldRunMonitor, state.lang, notifPermissionGranted) {
+        if (shouldRunMonitor) {
+            if (notifPermissionGranted) {
+                OnlineOrderMonitorService.start(context, state.lang)
+            }
+        } else {
+            OnlineOrderMonitorService.stop(context)
         }
     }
 

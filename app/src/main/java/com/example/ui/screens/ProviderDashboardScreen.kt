@@ -376,17 +376,29 @@ private fun ProviderSummaryStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = if (voiceAlertsEnabled) {
-                    AppStrings.t(lang, "Order Sound & Voice: ON", "ऑर्डर घंटी व आवाज़: चालू")
-                } else {
-                    AppStrings.t(lang, "Order Sound & Voice: OFF", "ऑर्डर घंटी व आवाज़: बंद")
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = if (voiceAlertsEnabled) BrandGreenSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (voiceAlertsEnabled) {
+                        AppStrings.t(lang, "Order Sound & Voice: ON", "ऑर्डर घंटी व आवाज़: चालू")
+                    } else {
+                        AppStrings.t(lang, "Order Sound & Voice: OFF", "ऑर्डर घंटी व आवाज़: बंद")
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (voiceAlertsEnabled) BrandGreenSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (provider.isAvailable && voiceAlertsEnabled) {
+                    Text(
+                        text = AppStrings.t(
+                            lang,
+                            "Background alert active (works when minimized or locked)",
+                            "बैकग्राउंड अलर्ट चालू (ऐप बंद/लॉक स्क्रीन पर भी घंटी बजेगी)",
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Switch(
                 checked = voiceAlertsEnabled,
                 onCheckedChange = onToggleVoiceAlerts,
