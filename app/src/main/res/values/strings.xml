@@ -7,5 +7,4 @@
     <string name="nav_admin">Admin</string>
     <string name="nav_profile">Profile</string>
     <string name="search_services_hint">Search electrician, plumber, AC...</string>
-    <string name="supabase_setup_title">Database Setup</string>
 </resources>

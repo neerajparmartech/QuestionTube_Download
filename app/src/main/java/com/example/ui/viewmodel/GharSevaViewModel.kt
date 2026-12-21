@@ -73,7 +73,6 @@ data class GharSevaUiState(
     val bookingTargetCategory: ServiceCategory? = null,
     val bookingTargetProvider: ServiceProvider? = null,
     val showSupportScreen: Boolean = false,
-    val showDbSetupDialog: Boolean = false,
     val voiceAlertsEnabled: Boolean = true,
     val activeOrderAlert: Booking? = null,
     val activeOrderAlertIsDemo: Boolean = false,
@@ -219,7 +218,7 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshAll(silent: Boolean = false) {
         if (!repo.isConfigured) {
-            _uiState.update { it.copy(isLoading = false, showDbSetupDialog = false) }
+            _uiState.update { it.copy(isLoading = false) }
             return
         }
         viewModelScope.launch {
@@ -426,10 +425,6 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
 
     fun closeSupportScreen() {
         _uiState.update { it.copy(showSupportScreen = false) }
-    }
-
-    fun setShowDbSetupDialog(show: Boolean) {
-        _uiState.update { it.copy(showDbSetupDialog = show) }
     }
 
     fun clearSnackbar() {

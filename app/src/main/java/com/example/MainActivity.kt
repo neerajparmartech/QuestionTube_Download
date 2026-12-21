@@ -307,7 +307,6 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
                     onBookProvider = { prov, cat -> viewModel.openBookingSheet(cat, prov) },
                     onJoinAsProvider = { viewModel.selectTab(MainTab.PROVIDER) },
                     onRefresh = { viewModel.refreshAll(silent = false) },
-                    onOpenDbSetup = { viewModel.setShowDbSetupDialog(true) },
                     onSpeakText = { text -> voiceSpeaker.speak(text, state.lang) },
                 )
 
@@ -380,7 +379,6 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
                     onThemeChange = viewModel::setThemePreference,
                     onOpenLocation = viewModel::openLocationSheet,
                     onOpenSupport = viewModel::openSupportScreen,
-                    onOpenDbSetup = { viewModel.setShowDbSetupDialog(true) },
                     onClaimFirstAdmin = viewModel::claimFirstAdmin,
                     onOpenAdmin = { viewModel.selectTab(MainTab.ADMIN) },
                     onLogout = viewModel::logout,
@@ -433,14 +431,6 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
         )
     }
 
-    if (state.showDbSetupDialog) {
-        DbSetupGuideDialog(
-            lang = state.lang,
-            isConfigured = state.isSupabaseConfigured,
-            onDismiss = { viewModel.setShowDbSetupDialog(false) },
-        )
-    }
-
     val incomingOrder = state.activeOrderAlert
     if (incomingOrder != null) {
         IncomingOrderAlertOverlay(
@@ -485,41 +475,4 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
             },
         )
     }
-}
-
-@Composable
-private fun DbSetupGuideDialog(
-    lang: AppLang,
-    isConfigured: Boolean,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(AppStrings.t(lang, "GharSeva Database Setup", "घरसेवा डेटाबेस सेटअप")) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    text = if (isConfigured) {
-                        "Supabase keys detected from Secrets / BuildConfig."
-                    } else {
-                        "Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets panel."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "1. Open your Supabase project -> SQL Editor.\n" +
-                        "2. Paste and run the complete file:\n   supabase/gharseva_schema.sql\n" +
-                        "   (This removes old QuestionTube tables, creates all GharSeva India tables, seeds 22+ home services, coupons, All-India rural/kasba/town/metro hubs, RLS security rules, triggers, and the gharseva-media photo bucket.)\n\n" +
-                        "3. In Supabase Auth -> Providers -> Email, turn OFF 'Confirm email' for instant mobile number registration.\n\n" +
-                        "4. Sign up once in the app, open Profile, and tap 'Activate Super Admin' (locks automatically after first setup).",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) { Text("OK") }
-        },
-    )
 }

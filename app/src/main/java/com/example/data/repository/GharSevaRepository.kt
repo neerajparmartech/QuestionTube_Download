@@ -158,7 +158,7 @@ class GharSevaRepository(
             )
             if (!profileRes.isSuccessful) {
                 val err = SupabaseClient.parseErrorMessage(profileRes.errorBody()?.string(), "Could not save profile.")
-                throw IllegalStateException("Run supabase/gharseva_schema.sql first! ($err)")
+                throw IllegalStateException(err)
             }
 
             UserSession(
@@ -302,8 +302,8 @@ class GharSevaRepository(
             val auth = accessToken?.takeIf { it.isNotBlank() }?.let(::bearer)
             val catsRes = api.getCategories(authHeader = auth)
             if (!catsRes.isSuccessful) {
-                val msg = SupabaseClient.parseErrorMessage(catsRes.errorBody()?.string(), "Database error (${catsRes.code()})")
-                throw IllegalStateException("Please run supabase/gharseva_schema.sql in Supabase SQL Editor. ($msg)")
+                val msg = SupabaseClient.parseErrorMessage(catsRes.errorBody()?.string(), "Unable to load services right now.")
+                throw IllegalStateException(msg)
             }
             val providersRes = api.getProviders(authHeader = auth)
             val locsRes = api.getLocations(authHeader = auth)

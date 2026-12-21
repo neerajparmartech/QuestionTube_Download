@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
@@ -76,7 +75,6 @@ fun ProfileScreen(
     onThemeChange: (ThemePreference) -> Unit,
     onOpenLocation: () -> Unit,
     onOpenSupport: () -> Unit,
-    onOpenDbSetup: () -> Unit,
     onClaimFirstAdmin: () -> Unit,
     onOpenAdmin: () -> Unit,
     onLogout: () -> Unit,
@@ -265,15 +263,6 @@ fun ProfileScreen(
                 title = AppStrings.supportComplaints(lang),
                 subtitle = AppStrings.t(lang, "Call, WhatsApp or raise a complaint", "कॉल, व्हाट्सएप या शिकायत दर्ज करें"),
                 onClick = onOpenSupport,
-            )
-        }
-
-        item {
-            ProfileRowCard(
-                icon = Icons.Filled.Storage,
-                title = AppStrings.t(lang, "Database Setup Guide", "डेटाबेस सेटअप गाइड"),
-                subtitle = "supabase/gharseva_schema.sql",
-                onClick = onOpenDbSetup,
             )
         }
 

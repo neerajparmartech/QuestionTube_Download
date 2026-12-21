@@ -94,7 +94,6 @@ fun HomeScreen(
     onBookProvider: (ServiceProvider, ServiceCategory) -> Unit,
     onJoinAsProvider: () -> Unit,
     onRefresh: () -> Unit,
-    onOpenDbSetup: () -> Unit,
     onSpeakText: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -220,44 +219,34 @@ fun HomeScreen(
             }
         }
 
-        // Database setup banner if tables not created yet
-        if (!state.isSupabaseConfigured || (!state.errorMessage.isNullOrBlank() && state.categories.isEmpty())) {
+        // Clean retry banner only if services fail to load
+        if (!state.errorMessage.isNullOrBlank() && state.categories.isEmpty()) {
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = BrandOrangeContainer),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         Text(
-                            text = AppStrings.t(lang, "Supabase Setup Needed", "सुपबेस डेटाबेस सेटअप"),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = BrandOrangeDeep,
-                        )
-                        Text(
-                            text = state.errorMessage
-                                ?: AppStrings.t(
-                                    lang,
-                                    "Run supabase/gharseva_schema.sql in Supabase SQL Editor to remove QuestionTube data and activate GharSeva India.",
-                                    "Supabase SQL Editor में supabase/gharseva_schema.sql चलाएं।",
-                                ),
+                            text = AppStrings.t(
+                                lang,
+                                "Unable to load services. Please check connection.",
+                                "सेवाएँ लोड नहीं हो सकीं। कृपया दोबारा कोशिश करें।",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = onOpenDbSetup,
-                                colors = ButtonDefaults.buttonColors(containerColor = BrandOrangeDeep),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text(AppStrings.t(lang, "View SQL Instructions", "सेटअप देखें"))
-                            }
-                            OutlinedButton(onClick = onRefresh, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(AppStrings.t(lang, "Retry", "फिर कोशिश करें"))
-                            }
+                        OutlinedButton(onClick = onRefresh, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(AppStrings.t(lang, "Retry", "फिर कोशिश"))
                         }
                     }
                 }
