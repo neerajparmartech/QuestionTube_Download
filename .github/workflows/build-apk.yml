@@ -47,16 +47,27 @@ jobs:
 
       - name: Configure Supabase environment
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "::error::Missing SUPABASE_URL or SUPABASE_ANON_KEY in GitHub Secrets (Settings -> Secrets and variables -> Actions)."
+          URL="$(printf '%s' "$SUPABASE_URL" | tr -d '\r\n' | xargs)"
+          KEY="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '\r\n' | xargs)"
+          if [ -z "$URL" ]; then
+            echo "::error::SUPABASE_URL is EMPTY. Check exact uppercase name under Repo Settings -> Secrets and variables -> Actions -> Repository secrets."
+          else
+            echo "SUPABASE_URL: FOUND"
+          fi
+          if [ -z "$KEY" ]; then
+            echo "::error::SUPABASE_ANON_KEY is EMPTY. Check exact uppercase name under Repo Settings -> Secrets and variables -> Actions -> Repository secrets."
+          else
+            echo "SUPABASE_ANON_KEY: FOUND"
+          fi
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
             exit 1
           fi
           {
-            printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
-            printf 'SUPABASE_ANON_KEY=%s\n' "$SUPABASE_ANON_KEY"
+            printf 'SUPABASE_URL=%s\n' "$URL"
+            printf 'SUPABASE_ANON_KEY=%s\n' "$KEY"
           } > .env
 
       - name: Build Debug APK
