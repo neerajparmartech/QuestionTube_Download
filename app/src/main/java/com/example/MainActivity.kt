@@ -1,11 +1,17 @@
 package com.example
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +44,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -53,6 +60,7 @@ import com.example.domain.model.MainTab
 import com.example.domain.model.ThemePreference
 import com.example.domain.model.UserRole
 import com.example.ui.components.BookingBottomSheet
+import com.example.ui.components.IncomingOrderAlertOverlay
 import com.example.ui.components.LocationSelectorSheet
 import com.example.ui.i18n.AppStrings
 import com.example.ui.screens.AdminPanelScreen
@@ -64,6 +72,8 @@ import com.example.ui.screens.ProviderDashboardScreen
 import com.example.ui.screens.SupportScreen
 import com.example.ui.theme.GharSevaTheme
 import com.example.ui.viewmodel.GharSevaViewModel
+import com.example.util.OrderAlertManager
+import com.example.util.VoiceSpeaker
 
 class MainActivity : ComponentActivity() {
 
@@ -92,6 +102,70 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val voiceSpeaker = remember { VoiceSpeaker(context) }
+    val orderAlertManager = remember { OrderAlertManager(context) }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            orderAlertManager.stopIncomingOrderAlert()
+            voiceSpeaker.shutdown()
+        }
+    }
+
+    LaunchedEffect(state.session?.userId) {
+        if (state.session != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    LaunchedEffect(state.voiceAnnouncement) {
+        val text = state.voiceAnnouncement
+        if (!text.isNullOrBlank()) {
+            voiceSpeaker.speak(text, state.lang)
+            viewModel.clearVoiceAnnouncement()
+        }
+    }
+
+    LaunchedEffect(state.customerStatusNotification) {
+        val pair = state.customerStatusNotification
+        if (pair != null) {
+            orderAlertManager.showStatusNotification(
+                title = AppStrings.t(state.lang, "GharSeva Booking Update", "घरसेवा बुकिंग अपडेट"),
+                body = pair.second,
+                notificationId = pair.first,
+            )
+            viewModel.clearCustomerStatusNotification()
+        }
+    }
+
+    LaunchedEffect(state.activeOrderAlert?.id, state.activeOrderAlertIsDemo) {
+        val alertOrder = state.activeOrderAlert
+        if (alertOrder != null) {
+            orderAlertManager.startIncomingOrderAlert(
+                booking = alertOrder,
+                lang = state.lang,
+                soundEnabled = state.voiceAlertsEnabled,
+            )
+            if (state.voiceAlertsEnabled) {
+                voiceSpeaker.speak(
+                    OrderAlertManager.buildIncomingOrderAnnouncement(alertOrder, state.lang),
+                    state.lang,
+                )
+            }
+        } else {
+            orderAlertManager.stopIncomingOrderAlert()
+        }
+    }
 
     LaunchedEffect(state.snackbarMessage) {
         val msg = state.snackbarMessage
@@ -234,6 +308,7 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
                     onJoinAsProvider = { viewModel.selectTab(MainTab.PROVIDER) },
                     onRefresh = { viewModel.refreshAll(silent = false) },
                     onOpenDbSetup = { viewModel.setShowDbSetupDialog(true) },
+                    onSpeakText = { text -> voiceSpeaker.speak(text, state.lang) },
                 )
 
                 MainTab.BOOKINGS -> BookingsScreen(
@@ -266,6 +341,19 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
                     onUpdateJobStatus = { id, status, assign ->
                         viewModel.updateBookingStatus(id, status, assignToMe = assign)
                     },
+                    onToggleVoiceAlerts = viewModel::setVoiceAlertsEnabled,
+                    onTestOrderAlert = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (!granted) {
+                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
+                        viewModel.triggerTestOrderAlert()
+                    },
                 )
 
                 MainTab.ADMIN -> AdminPanelScreen(
@@ -296,6 +384,7 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
                     onClaimFirstAdmin = viewModel::claimFirstAdmin,
                     onOpenAdmin = { viewModel.selectTab(MainTab.ADMIN) },
                     onLogout = viewModel::logout,
+                    onToggleVoiceAlerts = viewModel::setVoiceAlertsEnabled,
                 )
             }
         }
@@ -349,6 +438,51 @@ private fun GharSevaApp(viewModel: GharSevaViewModel) {
             lang = state.lang,
             isConfigured = state.isSupabaseConfigured,
             onDismiss = { viewModel.setShowDbSetupDialog(false) },
+        )
+    }
+
+    val incomingOrder = state.activeOrderAlert
+    if (incomingOrder != null) {
+        IncomingOrderAlertOverlay(
+            booking = incomingOrder,
+            lang = state.lang,
+            isDemo = state.activeOrderAlertIsDemo,
+            onAccept = {
+                orderAlertManager.stopIncomingOrderAlert()
+                voiceSpeaker.stop()
+                if (!state.activeOrderAlertIsDemo) {
+                    viewModel.updateBookingStatus(incomingOrder.id, BookingStatus.ACCEPTED, assignToMe = true)
+                    viewModel.selectTab(MainTab.PROVIDER)
+                } else {
+                    viewModel.showMessage(
+                        AppStrings.t(state.lang, "Test alert accepted! Ready for real city orders.", "टेस्ट अलर्ट स्वीकार हुआ! असली ऑर्डर के लिए तैयार।"),
+                    )
+                }
+                viewModel.dismissOrderAlert()
+            },
+            onReject = {
+                orderAlertManager.stopIncomingOrderAlert()
+                voiceSpeaker.stop()
+                if (!state.activeOrderAlertIsDemo) {
+                    viewModel.updateBookingStatus(incomingOrder.id, BookingStatus.REJECTED, assignToMe = false)
+                }
+                viewModel.dismissOrderAlert()
+            },
+            onReplayVoice = {
+                voiceSpeaker.speak(
+                    OrderAlertManager.buildIncomingOrderAnnouncement(incomingOrder, state.lang),
+                    state.lang,
+                )
+            },
+            onMuteSound = {
+                orderAlertManager.stopIncomingOrderAlert()
+                voiceSpeaker.stop()
+            },
+            onTimeout = {
+                orderAlertManager.stopIncomingOrderAlert()
+                voiceSpeaker.stop()
+                viewModel.dismissOrderAlert()
+            },
         )
     }
 }

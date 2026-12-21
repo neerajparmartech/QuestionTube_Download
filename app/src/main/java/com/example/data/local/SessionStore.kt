@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -39,6 +40,7 @@ class SessionStore(private val context: Context) {
         val LAT = doublePreferencesKey("lat")
         val LNG = doublePreferencesKey("lng")
         val THEME_PREFERENCE = stringPreferencesKey("theme_preference")
+        val VOICE_ALERTS_ENABLED = booleanPreferencesKey("voice_alerts_enabled")
     }
 
     val langFlow: Flow<AppLang> = context.dataStore.data.map { prefs ->
@@ -51,6 +53,10 @@ class SessionStore(private val context: Context) {
             ThemePreference.DARK.name -> ThemePreference.DARK
             else -> ThemePreference.SYSTEM
         }
+    }
+
+    val voiceAlertsEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.VOICE_ALERTS_ENABLED] ?: true
     }
 
     val savedLocationFlow: Flow<UserLocation> = context.dataStore.data.map { prefs ->
@@ -129,6 +135,12 @@ class SessionStore(private val context: Context) {
     suspend fun setThemePreference(preference: ThemePreference) {
         context.dataStore.edit { prefs ->
             prefs[Keys.THEME_PREFERENCE] = preference.name
+        }
+    }
+
+    suspend fun setVoiceAlertsEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.VOICE_ALERTS_ENABLED] = enabled
         }
     }
 

@@ -144,4 +144,57 @@ class GharSevaLogicTest {
         assertEquals("on_the_way", booking?.status)
         assertEquals(449.0, booking?.finalPriceInr ?: 0.0, 0.001)
     }
+
+    @Test
+    fun orderAlertAnnouncement_formatsHindiAndEnglish() {
+        val sample = com.example.domain.model.Booking(
+            id = 42L,
+            customerId = "c1",
+            providerId = null,
+            providerName = "",
+            providerPhone = "",
+            categorySlug = "electrician",
+            serviceNameEn = "Electrician",
+            serviceNameHi = "इलेक्ट्रीशियन",
+            bookingType = "instant",
+            scheduledDate = "Today",
+            scheduledTime = "ASAP",
+            status = com.example.domain.model.BookingStatus.PENDING,
+            priceInr = 250.0,
+            discountInr = 0.0,
+            commissionInr = 0.0,
+            finalPriceInr = 250.0,
+            couponCode = "",
+            paymentMethod = "cash",
+            paymentStatus = "pending",
+            customerName = "Ramesh",
+            customerPhone = "+919876543210",
+            state = "Uttar Pradesh",
+            district = "Lucknow",
+            tehsil = "",
+            cityOrVillage = "Alambagh",
+            locality = "",
+            pincode = "226005",
+            addressLine = "Main Road",
+            notes = "",
+            cancelReason = "",
+            ratingSubmitted = false,
+            createdAt = "",
+        )
+        val hi = com.example.util.OrderAlertManager.buildIncomingOrderAnnouncement(
+            sample,
+            com.example.domain.model.AppLang.HINDI,
+        )
+        assertTrue(hi.contains("इलेक्ट्रीशियन"))
+        assertTrue(hi.contains("Alambagh"))
+        assertTrue(hi.contains("250"))
+
+        val en = com.example.util.OrderAlertManager.buildIncomingOrderAnnouncement(
+            sample,
+            com.example.domain.model.AppLang.ENGLISH,
+        )
+        assertTrue(en.contains("Electrician"))
+        assertTrue(en.contains("Alambagh"))
+        assertTrue(en.contains("250"))
+    }
 }

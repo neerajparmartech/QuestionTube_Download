@@ -74,6 +74,11 @@ data class GharSevaUiState(
     val bookingTargetProvider: ServiceProvider? = null,
     val showSupportScreen: Boolean = false,
     val showDbSetupDialog: Boolean = false,
+    val voiceAlertsEnabled: Boolean = true,
+    val activeOrderAlert: Booking? = null,
+    val activeOrderAlertIsDemo: Boolean = false,
+    val voiceAnnouncement: String? = null,
+    val customerStatusNotification: Pair<Int, String>? = null,
     val errorMessage: String? = null,
     val snackbarMessage: String? = null,
 ) {
@@ -157,6 +162,9 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
 
     private val repo = GharSevaRepository()
     private val store = SessionStore(application.applicationContext)
+    private var initialBookingsSeeded = false
+    private val seenPendingOrderIds = mutableSetOf<Long>()
+    private val seenBookingStatuses = mutableMapOf<Long, BookingStatus>()
 
     private val _uiState = MutableStateFlow(
         GharSevaUiState(isSupabaseConfigured = repo.isConfigured),
@@ -180,15 +188,20 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
             }
         }
         viewModelScope.launch {
+            store.voiceAlertsEnabledFlow.collectLatest { enabled ->
+                _uiState.update { it.copy(voiceAlertsEnabled = enabled) }
+            }
+        }
+        viewModelScope.launch {
             val savedSession = store.getSession()
             _uiState.update { it.copy(session = savedSession, isInitializing = false) }
             refreshAll(silent = false)
             if (savedSession != null) {
                 refreshTokenIfNeeded(savedSession)
             }
-            // Real-time style polling for live booking & status updates every 15s
+            // Fast Ola/Uber-style polling for live new orders & booking status updates every 6s
             while (true) {
-                delay(15_000L)
+                delay(6_000L)
                 if (_uiState.value.session != null && _uiState.value.isSupabaseConfigured) {
                     refreshAll(silent = true)
                 }
@@ -250,12 +263,78 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
                 }
                 val latestSession = _uiState.value.session ?: session
                 repo.fetchUserBundle(latestSession).onSuccess { bundle ->
+                    val currentState = _uiState.value
+                    val provider = bundle.myProvider ?: currentState.myProvider
+                    var triggeredOrder: Booking? = null
+                    var statusNotif: Pair<Int, String>? = null
+                    var spokenUpdate: String? = null
+
+                    if (!initialBookingsSeeded) {
+                        bundle.bookings.forEach { b ->
+                            seenPendingOrderIds.add(b.id)
+                            seenBookingStatuses[b.id] = b.status
+                        }
+                        initialBookingsSeeded = true
+                    } else {
+                        // Detect brand new incoming city/area orders for online providers
+                        if (provider != null && provider.isAvailable && currentState.activeOrderAlert == null) {
+                            val myCats = provider.categories.toSet()
+                            val provLoc = UserLocation(
+                                state = provider.state,
+                                district = provider.district,
+                                cityOrVillage = provider.cityOrVillage,
+                                pincode = provider.pincode,
+                            )
+                            triggeredOrder = bundle.bookings.firstOrNull { b ->
+                                b.status == BookingStatus.PENDING &&
+                                    b.id !in seenPendingOrderIds &&
+                                    b.customerId != latestSession.userId &&
+                                    (b.providerId == latestSession.userId || (
+                                        b.providerId == null &&
+                                            (myCats.isEmpty() || b.categorySlug in myCats) &&
+                                            (provLoc.state.isBlank() || provider.servesLocation(
+                                                UserLocation(
+                                                    state = b.state,
+                                                    district = b.district,
+                                                    cityOrVillage = b.cityOrVillage,
+                                                    pincode = b.pincode,
+                                                ),
+                                            ))
+                                        ))
+                            }
+                        }
+
+                        // Detect status transitions for customer bookings
+                        bundle.bookings.firstOrNull { b ->
+                            b.customerId == latestSession.userId &&
+                                seenBookingStatuses[b.id] != null &&
+                                seenBookingStatuses[b.id] != b.status
+                        }?.let { changed ->
+                            val msg = if (currentState.lang == AppLang.HINDI) {
+                                "बुकिंग #${changed.id} अपडेट: ${changed.localizedServiceName(currentState.lang)} अब ${changed.status.name.replace('_', ' ')} है।"
+                            } else {
+                                "Booking #${changed.id} (${changed.serviceNameEn}) is now ${changed.status.dbValue.replace('_', ' ')}."
+                            }
+                            statusNotif = changed.id.toInt() to msg
+                            if (currentState.voiceAlertsEnabled) spokenUpdate = msg
+                        }
+
+                        bundle.bookings.forEach { b ->
+                            seenPendingOrderIds.add(b.id)
+                            seenBookingStatuses[b.id] = b.status
+                        }
+                    }
+
                     _uiState.update {
                         it.copy(
                             bookings = bundle.bookings,
                             complaints = bundle.complaints,
                             myProvider = bundle.myProvider,
                             adminProfiles = bundle.adminProfiles,
+                            activeOrderAlert = triggeredOrder ?: it.activeOrderAlert,
+                            activeOrderAlertIsDemo = if (triggeredOrder != null) false else it.activeOrderAlertIsDemo,
+                            customerStatusNotification = statusNotif ?: it.customerStatusNotification,
+                            voiceAnnouncement = spokenUpdate ?: it.voiceAnnouncement,
                         )
                     }
                 }
@@ -361,6 +440,71 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(snackbarMessage = msg) }
     }
 
+    fun setVoiceAlertsEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(voiceAlertsEnabled = enabled) }
+        viewModelScope.launch { store.setVoiceAlertsEnabled(enabled) }
+    }
+
+    fun announceText(text: String) {
+        _uiState.update { it.copy(voiceAnnouncement = text) }
+    }
+
+    fun clearVoiceAnnouncement() {
+        _uiState.update { it.copy(voiceAnnouncement = null) }
+    }
+
+    fun clearCustomerStatusNotification() {
+        _uiState.update { it.copy(customerStatusNotification = null) }
+    }
+
+    fun dismissOrderAlert() {
+        _uiState.update { it.copy(activeOrderAlert = null, activeOrderAlertIsDemo = false) }
+    }
+
+    fun triggerTestOrderAlert() {
+        val state = _uiState.value
+        val loc = state.activeLocation
+        val city = loc.cityOrVillage.ifBlank { state.myProvider?.cityOrVillage ?: "Lucknow" }
+        val district = loc.district.ifBlank { state.myProvider?.district ?: "Lucknow" }
+        val pin = loc.pincode.ifBlank { state.myProvider?.pincode ?: "226001" }
+        val sampleCat = state.activeCategories.firstOrNull()
+        val demoBooking = Booking(
+            id = 9999L,
+            customerId = "demo_customer",
+            providerId = state.session?.userId,
+            providerName = state.myProvider?.businessName ?: "Your Service",
+            providerPhone = state.myProvider?.phone ?: "",
+            categorySlug = sampleCat?.slug ?: "electrician",
+            serviceNameEn = sampleCat?.nameEn ?: "Electrician",
+            serviceNameHi = sampleCat?.nameHi ?: "इलेक्ट्रीशियन",
+            bookingType = "instant",
+            scheduledDate = "Today",
+            scheduledTime = "ASAP",
+            status = BookingStatus.PENDING,
+            priceInr = sampleCat?.basePriceInr ?: 199.0,
+            discountInr = 0.0,
+            commissionInr = 0.0,
+            finalPriceInr = sampleCat?.basePriceInr ?: 199.0,
+            couponCode = "",
+            paymentMethod = "cash",
+            paymentStatus = "pending",
+            customerName = "Ramesh Kumar",
+            customerPhone = "+919876543210",
+            state = loc.state.ifBlank { "Uttar Pradesh" },
+            district = district,
+            tehsil = loc.tehsil,
+            cityOrVillage = city,
+            locality = loc.locality.ifBlank { "Main Market" },
+            pincode = pin,
+            addressLine = "Near Gandhi Chowk",
+            notes = "Urgent fan & switch board repair",
+            cancelReason = "",
+            ratingSubmitted = false,
+            createdAt = "",
+        )
+        _uiState.update { it.copy(activeOrderAlert = demoBooking, activeOrderAlertIsDemo = true) }
+    }
+
     // ---------- Auth ----------
     fun signUp(
         mobile: String,
@@ -429,6 +573,9 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
     fun logout() {
         viewModelScope.launch {
             store.clearSession()
+            initialBookingsSeeded = false
+            seenPendingOrderIds.clear()
+            seenBookingStatuses.clear()
             _uiState.update {
                 it.copy(
                     session = null,
@@ -436,6 +583,8 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
                     complaints = emptyList(),
                     myProvider = null,
                     adminProfiles = emptyList(),
+                    activeOrderAlert = null,
+                    activeOrderAlertIsDemo = false,
                     currentTab = MainTab.HOME,
                     showSupportScreen = false,
                 )
@@ -549,6 +698,13 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
                 notes = notes,
             ).onSuccess { booking ->
                 store.saveLocation(location)
+                seenPendingOrderIds.add(booking.id)
+                seenBookingStatuses[booking.id] = booking.status
+                val confirmMsg = if (_uiState.value.lang == AppLang.HINDI) {
+                    "बुकिंग #${booking.id} पक्की हो गई! ${booking.localizedServiceName(AppLang.HINDI)}।"
+                } else {
+                    "Booking #${booking.id} confirmed for ${booking.serviceNameEn}!"
+                }
                 _uiState.update {
                     it.copy(
                         isBusy = false,
@@ -557,11 +713,8 @@ class GharSevaViewModel(application: Application) : AndroidViewModel(application
                         bookingTargetProvider = null,
                         currentTab = MainTab.BOOKINGS,
                         bookings = listOf(booking) + it.bookings,
-                        snackbarMessage = if (it.lang == AppLang.HINDI) {
-                            "बुकिंग #${booking.id} पक्की हो गई!"
-                        } else {
-                            "Booking #${booking.id} confirmed!"
-                        },
+                        voiceAnnouncement = if (it.voiceAlertsEnabled) confirmMsg else null,
+                        snackbarMessage = confirmMsg,
                     )
                 }
                 refreshAll(silent = true)

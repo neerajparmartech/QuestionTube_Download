@@ -80,6 +80,7 @@ fun ProfileScreen(
     onClaimFirstAdmin: () -> Unit,
     onOpenAdmin: () -> Unit,
     onLogout: () -> Unit,
+    onToggleVoiceAlerts: (Boolean) -> Unit = {},
 ) {
     val lang = state.lang
     val session = state.session
@@ -218,6 +219,42 @@ fun ProfileScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            AppStrings.t(lang, "Voice & Order Alerts", "आवाज़ और ऑर्डर अलर्ट"),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            AppStrings.t(
+                                lang,
+                                "Read bookings aloud & ring like Ola/Uber",
+                                "बुकिंग बोलकर सुनाएँ और ओला/उबर जैसी घंटी बजाएँ",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = state.voiceAlertsEnabled,
+                        onCheckedChange = onToggleVoiceAlerts,
+                        modifier = Modifier.testTag("profile_voice_alerts_switch"),
+                    )
                 }
             }
         }
@@ -400,6 +437,14 @@ fun SupportScreen(
                                 value = description,
                                 onValueChange = { description = it },
                                 label = { Text(AppStrings.t(lang, "Describe your issue *", "समस्या विस्तार से लिखें *")) },
+                                trailingIcon = {
+                                    com.example.ui.components.VoiceMicIconButton(
+                                        lang = lang,
+                                        promptText = AppStrings.t(lang, "Speak your complaint", "अपनी शिकायत बोलिए"),
+                                        testTag = "complaint_voice_mic",
+                                        onResult = { spoken -> description = if (description.isBlank()) spoken else "$description $spoken" },
+                                    )
+                                },
                                 minLines = 3,
                                 modifier = Modifier.fillMaxWidth(),
                             )

@@ -95,6 +95,7 @@ fun HomeScreen(
     onJoinAsProvider: () -> Unit,
     onRefresh: () -> Unit,
     onOpenDbSetup: () -> Unit,
+    onSpeakText: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lang = state.lang
@@ -190,10 +191,18 @@ fun HomeScreen(
                     },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = BrandBluePrimary) },
                     trailingIcon = {
-                        if (state.searchQuery.isNotBlank()) {
-                            IconButton(onClick = { onSearchChange("") }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (state.searchQuery.isNotBlank()) {
+                                IconButton(onClick = { onSearchChange("") }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                                }
                             }
+                            com.example.ui.components.VoiceMicIconButton(
+                                lang = lang,
+                                promptText = AppStrings.t(lang, "Speak a service name", "सेवा का नाम बोलिए"),
+                                testTag = "home_search_mic",
+                                onResult = onSearchChange,
+                            )
                         }
                     },
                     singleLine = true,
@@ -424,6 +433,15 @@ fun HomeScreen(
                             selected = state.selectedCategoryFilter == cat.slug,
                             onSelect = { onSelectCategoryFilter(if (state.selectedCategoryFilter == cat.slug) null else cat.slug) },
                             onBook = { onBookCategory(cat) },
+                            onSpeak = {
+                                val price = cat.basePriceInr.toInt()
+                                val text = if (lang == AppLang.HINDI) {
+                                    "${cat.localizedName(lang)}, शुरुआती शुल्क $price रुपये। ${cat.localizedDesc(lang)}"
+                                } else {
+                                    "${cat.nameEn}, starting at $price rupees. ${cat.descriptionEn}"
+                                }
+                                onSpeakText(text)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -654,6 +672,7 @@ private fun ServiceCategoryCard(
     selected: Boolean,
     onSelect: () -> Unit,
     onBook: () -> Unit,
+    onSpeak: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -719,17 +738,24 @@ private fun ServiceCategoryCard(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                 )
-                Surface(
-                    onClick = onSelect,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Text(
-                            text = if (selected) "✓" else AppStrings.t(lang, "Pros", "कारीगर"),
-                            style = MaterialTheme.typography.labelSmall,
-                        )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.example.ui.components.SpeakTextIconButton(
+                        onClick = onSpeak,
+                        contentDescription = if (lang == AppLang.HINDI) "सुनें" else "Speak service details",
+                        testTag = "speak_category_${category.slug}",
+                    )
+                    Surface(
+                        onClick = onSelect,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text(
+                                text = if (selected) "✓" else AppStrings.t(lang, "Pros", "कारीगर"),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
                     }
                 }
             }

@@ -125,6 +125,8 @@ fun ProviderDashboardScreen(
     ) -> Unit,
     onToggleAvailability: (Boolean, String?) -> Unit,
     onUpdateJobStatus: (bookingId: Long, status: BookingStatus, assignToMe: Boolean) -> Unit,
+    onToggleVoiceAlerts: (Boolean) -> Unit = {},
+    onTestOrderAlert: () -> Unit = {},
 ) {
     val lang = state.lang
     val session = state.session
@@ -186,8 +188,38 @@ fun ProviderDashboardScreen(
             ProviderSummaryStrip(
                 lang = lang,
                 provider = provider,
+                voiceAlertsEnabled = state.voiceAlertsEnabled,
                 onToggleAvailability = { avail -> onToggleAvailability(avail, provider.workingHours) },
+                onToggleVoiceAlerts = onToggleVoiceAlerts,
+                onTestOrderAlert = onTestOrderAlert,
             )
+        } else {
+            Surface(
+                color = BrandOrangeContainer,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        AppStrings.t(lang, "Preview Ola/Uber order bell & voice", "ऑर्डर घंटी और आवाज़ टेस्ट करें"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = BrandOrangeDeep,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = onTestOrderAlert,
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandOrangeAccent),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("test_order_alert_button"),
+                    ) {
+                        Text(AppStrings.t(lang, "Test Alert", "टेस्ट अलर्ट"))
+                    }
+                }
+            }
         }
 
         ScrollableTabRow(
@@ -307,7 +339,10 @@ private fun ProviderGuestIntro(lang: AppLang, onLoginClick: () -> Unit) {
 private fun ProviderSummaryStrip(
     lang: AppLang,
     provider: ServiceProvider,
+    voiceAlertsEnabled: Boolean,
     onToggleAvailability: (Boolean) -> Unit,
+    onToggleVoiceAlerts: (Boolean) -> Unit,
+    onTestOrderAlert: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -363,6 +398,36 @@ private fun ProviderSummaryStrip(
                 value = if (provider.ratingsCount > 0) "${"%.1f".format(provider.ratingAvg)}★" else "New",
                 modifier = Modifier.weight(1f),
             )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (voiceAlertsEnabled) {
+                        AppStrings.t(lang, "Order Sound & Voice: ON", "ऑर्डर घंटी व आवाज़: चालू")
+                    } else {
+                        AppStrings.t(lang, "Order Sound & Voice: OFF", "ऑर्डर घंटी व आवाज़: बंद")
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (voiceAlertsEnabled) BrandGreenSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.width(6.dp))
+                Switch(
+                    checked = voiceAlertsEnabled,
+                    onCheckedChange = onToggleVoiceAlerts,
+                    modifier = Modifier.testTag("provider_voice_alert_switch"),
+                )
+            }
+            OutlinedButton(
+                onClick = onTestOrderAlert,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("test_order_alert_button"),
+            ) {
+                Text(AppStrings.t(lang, "Test Alert", "टेस्ट अलर्ट"))
+            }
         }
     }
 }

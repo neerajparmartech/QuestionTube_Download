@@ -250,6 +250,14 @@ fun BookingBottomSheet(
                 value = addressLine,
                 onValueChange = { addressLine = it },
                 label = { Text(AppStrings.t(lang, "House No. / Street / Landmark *", "मकान नंबर / गली / पहचान *")) },
+                trailingIcon = {
+                    VoiceMicIconButton(
+                        lang = lang,
+                        promptText = AppStrings.t(lang, "Speak your address", "अपना पता बोलिए"),
+                        testTag = "booking_address_mic",
+                        onResult = { spoken -> addressLine = if (addressLine.isBlank()) spoken else "$addressLine, $spoken" },
+                    )
+                },
                 modifier = Modifier.fillMaxWidth().testTag("booking_address_field"),
             )
 
@@ -257,6 +265,14 @@ fun BookingBottomSheet(
                 value = notes,
                 onValueChange = { notes = it },
                 label = { Text(AppStrings.t(lang, "Problem details (optional)", "समस्या बताएं (वैकल्पिक)")) },
+                trailingIcon = {
+                    VoiceMicIconButton(
+                        lang = lang,
+                        promptText = AppStrings.t(lang, "Describe your problem", "अपनी समस्या बोलिए"),
+                        testTag = "booking_notes_mic",
+                        onResult = { spoken -> notes = if (notes.isBlank()) spoken else "$notes $spoken" },
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
 
