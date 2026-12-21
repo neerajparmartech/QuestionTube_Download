@@ -7,109 +7,71 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-@Immutable
-data class QuizFeedbackColors(
-    val correctAccent: Color,
-    val correctContainer: Color,
-    val wrongAccent: Color,
-    val wrongContainer: Color,
-    val goldAccent: Color,
-)
-
-val LocalQuizFeedbackColors = staticCompositionLocalOf {
-    QuizFeedbackColors(
-        correctAccent = EmeraldSuccess,
-        correctContainer = EmeraldSurfaceLight,
-        wrongAccent = CoralError,
-        wrongContainer = CoralSurfaceLight,
-        goldAccent = AmberAccent,
-    )
-}
-
-private val LightColorScheme = lightColorScheme(
-    primary = IndigoPrimary,
+private val LightColors = lightColorScheme(
+    primary = BrandBluePrimary,
     onPrimary = Color.White,
-    primaryContainer = IndigoLightContainer,
-    onPrimaryContainer = IndigoOnLightContainer,
-    secondary = AmberAccent,
+    primaryContainer = BrandBlueContainer,
+    onPrimaryContainer = BrandOnBlueContainer,
+    secondary = BrandOrangeAccent,
     onSecondary = Color.White,
+    secondaryContainer = BrandOrangeContainer,
+    onSecondaryContainer = BrandOnOrangeContainer,
+    tertiary = BrandTealSuccess,
+    onTertiary = Color.White,
     background = LightBackground,
-    onBackground = LightTextPrimary,
+    onBackground = LightOnSurface,
     surface = LightSurface,
-    onSurface = LightTextPrimary,
+    onSurface = LightOnSurface,
     surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = LightTextMuted,
+    onSurfaceVariant = LightOnSurfaceMuted,
     outline = LightOutline,
-    outlineVariant = LightOutline,
-    error = CoralError,
+    error = BrandError,
+    errorContainer = BrandErrorContainer,
     onError = Color.White,
-    errorContainer = CoralSurfaceLight,
-    onErrorContainer = CoralError,
 )
 
-private val DarkColorScheme = darkColorScheme(
-    primary = DarkPrimary,
-    onPrimary = DarkBackground,
-    primaryContainer = DarkPrimaryContainer,
-    onPrimaryContainer = DarkOnPrimaryContainer,
-    secondary = AmberAccent,
-    onSecondary = DarkBackground,
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF60A5FA),
+    onPrimary = Color(0xFF042240),
+    primaryContainer = Color(0xFF123A66),
+    onPrimaryContainer = Color(0xFFD9EBFF),
+    secondary = Color(0xFFFB923C),
+    onSecondary = Color(0xFF451A03),
+    secondaryContainer = Color(0xFF5C2809),
+    onSecondaryContainer = Color(0xFFFFE8D6),
+    tertiary = Color(0xFF2DD4BF),
+    onTertiary = Color(0xFF042F2E),
     background = DarkBackground,
-    onBackground = DarkTextPrimary,
+    onBackground = DarkOnSurface,
     surface = DarkSurface,
-    onSurface = DarkTextPrimary,
+    onSurface = DarkOnSurface,
     surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkTextMuted,
+    onSurfaceVariant = DarkOnSurfaceMuted,
     outline = DarkOutline,
-    outlineVariant = DarkOutline,
-    error = CoralTextDark,
-    onError = DarkBackground,
-    errorContainer = CoralSurfaceDark,
-    onErrorContainer = CoralTextDark,
+    error = Color(0xFFF87171),
+    errorContainer = Color(0xFF450A0A),
+    onError = Color(0xFF450A0A),
 )
 
-private val QuestionTubeShapes = Shapes(
+private val AppShapes = Shapes(
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(24.dp),
 )
 
 @Composable
-fun QuestionTubeTheme(
+fun GharSevaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val feedbackColors = if (darkTheme) {
-        QuizFeedbackColors(
-            correctAccent = EmeraldTextDark,
-            correctContainer = EmeraldSurfaceDark,
-            wrongAccent = CoralTextDark,
-            wrongContainer = CoralSurfaceDark,
-            goldAccent = AmberAccent,
-        )
-    } else {
-        QuizFeedbackColors(
-            correctAccent = EmeraldSuccess,
-            correctContainer = EmeraldSurfaceLight,
-            wrongAccent = CoralError,
-            wrongContainer = CoralSurfaceLight,
-            goldAccent = AmberAccent,
-        )
-    }
-
-    CompositionLocalProvider(LocalQuizFeedbackColors provides feedbackColors) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = QuestionTubeTypography,
-            shapes = QuestionTubeShapes,
-            content = content,
-        )
-    }
+    val colorScheme = if (darkTheme) DarkColors else LightColors
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = AppTypography,
+        shapes = AppShapes,
+        content = content,
+    )
 }

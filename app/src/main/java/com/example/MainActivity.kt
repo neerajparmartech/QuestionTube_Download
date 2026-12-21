@@ -5,503 +5,387 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.CurrencyRupee
-import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.AddCircleOutline
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.CurrencyRupee
-import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.domain.model.AppLang
+import com.example.domain.model.BookingStatus
 import com.example.domain.model.MainTab
 import com.example.domain.model.ThemePreference
-import com.example.ui.components.ConnectionsSheet
-import com.example.ui.components.NotificationsSheet
-import com.example.ui.components.SettingsSheet
-import com.example.ui.components.SqlSetupDialog
+import com.example.domain.model.UserRole
+import com.example.ui.components.BookingBottomSheet
+import com.example.ui.components.LocationSelectorSheet
+import com.example.ui.i18n.AppStrings
+import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.AuthScreen
-import com.example.ui.screens.ChatScreen
-import com.example.ui.screens.CreateScreen
-import com.example.ui.screens.EarningsScreen
-import com.example.ui.screens.ExploreScreen
+import com.example.ui.screens.BookingsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ProfileScreen
-import com.example.ui.theme.QuestionTubeTheme
-import com.example.ui.viewmodel.QuestionTubeUiState
-import com.example.ui.viewmodel.QuestionTubeViewModel
+import com.example.ui.screens.ProviderDashboardScreen
+import com.example.ui.screens.SupportScreen
+import com.example.ui.theme.GharSevaTheme
+import com.example.ui.viewmodel.GharSevaViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: GharSevaViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val viewModel: QuestionTubeViewModel = viewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-            val isDark = when (state.themePreference) {
-                ThemePreference.LIGHT -> false
+            val darkTheme = when (state.themePreference) {
                 ThemePreference.DARK -> true
+                ThemePreference.LIGHT -> false
                 ThemePreference.SYSTEM -> isSystemInDarkTheme()
             }
 
-            QuestionTubeTheme(darkTheme = isDark) {
-                QuestionTubeRoot(
-                    state = state,
-                    viewModel = viewModel,
-                )
+            GharSevaTheme(darkTheme = darkTheme) {
+                GharSevaApp(viewModel = viewModel)
             }
         }
     }
 }
 
-private data class NavDestination(
-    val tab: MainTab,
-    val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-)
-
-private val NAV_DESTINATIONS = listOf(
-    NavDestination(MainTab.HOME, R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home),
-    NavDestination(MainTab.EXPLORE, R.string.nav_explore, Icons.Filled.Explore, Icons.Outlined.Explore),
-    NavDestination(MainTab.CREATE, R.string.nav_create, Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline),
-    NavDestination(MainTab.EARNINGS, R.string.nav_earnings, Icons.Filled.CurrencyRupee, Icons.Outlined.CurrencyRupee),
-    NavDestination(MainTab.PROFILE, R.string.nav_profile, Icons.Filled.Person, Icons.Outlined.Person),
-)
-
 @Composable
-private fun QuestionTubeRoot(
-    state: QuestionTubeUiState,
-    viewModel: QuestionTubeViewModel,
-) {
+private fun GharSevaApp(viewModel: GharSevaViewModel) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(state.snackbarMessage) {
-        val message = state.snackbarMessage
-        if (!message.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(message)
+        val msg = state.snackbarMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
             viewModel.clearSnackbar()
         }
     }
 
-    if (state.authInitializing) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.size(14.dp))
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+    if (state.showAuthScreen) {
+        BackHandler { viewModel.closeAuthScreen() }
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { padding ->
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                AuthScreen(
+                    lang = state.lang,
+                    mode = state.authMode,
+                    isBusy = state.isBusy,
+                    errorMessage = state.errorMessage,
+                    onToggleLang = viewModel::toggleLanguage,
+                    onToggleMode = viewModel::toggleAuthMode,
+                    onLogin = viewModel::login,
+                    onSignUp = viewModel::signUp,
+                    onBack = viewModel::closeAuthScreen,
                 )
             }
         }
         return
     }
 
-    if (state.session == null) {
+    if (state.showSupportScreen) {
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        ) { innerPadding ->
-            AuthScreen(
-                state = state,
-                onUsernameChange = viewModel::onAuthUsernameChanged,
-                onPasswordChange = viewModel::onAuthPasswordChanged,
-                onConfirmPasswordChange = viewModel::onAuthConfirmPasswordChanged,
-                onToggleMode = viewModel::onAuthModeToggle,
-                onSubmit = viewModel::submitAuth,
-                onOpenSqlGuide = { viewModel.setSqlSetupDialogVisible(true) },
-                modifier = Modifier.padding(innerPadding),
-            )
-        }
-    } else {
-        // Back button returns from secondary tabs to Home
-        BackHandler(enabled = state.currentTab != MainTab.HOME) {
-            viewModel.selectTab(MainTab.HOME)
-        }
-
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useNavigationRail = maxWidth >= 700.dp
-
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                contentWindowInsets = WindowInsets.navigationBars,
-                topBar = {
-                    QuestionTubeTopBar(
-                        displayName = state.session.displayName,
-                        onRefresh = { viewModel.refreshFeed(isPullRefresh = true) },
-                        onOpenChat = viewModel::openChatInbox,
-                        onOpenNotifications = { viewModel.setNotificationsVisible(true) },
-                        onOpenProfile = { viewModel.selectTab(MainTab.PROFILE) },
-                    )
-                },
-                bottomBar = {
-                    if (!useNavigationRail) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 0.dp,
-                            windowInsets = WindowInsets.navigationBars,
-                        ) {
-                            NAV_DESTINATIONS.forEach { dest ->
-                                val selected = state.currentTab == dest.tab
-                                val label = stringResource(dest.labelRes)
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { viewModel.selectTab(dest.tab) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = label,
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("nav_${dest.tab.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-                },
-            ) { innerPadding ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) {
-                    if (useNavigationRail) {
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.fillMaxHeight(),
-                        ) {
-                            Spacer(modifier = Modifier.size(12.dp))
-                            NAV_DESTINATIONS.forEach { dest ->
-                                val selected = state.currentTab == dest.tab
-                                val label = stringResource(dest.labelRes)
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { viewModel.selectTab(dest.tab) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = label,
-                                        )
-                                    },
-                                    label = { Text(label) },
-                                    modifier = Modifier.testTag("rail_${dest.tab.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .widthIn(max = 680.dp)
-                                .fillMaxSize(),
-                        ) {
-                            when (state.currentTab) {
-                                MainTab.HOME -> HomeScreen(
-                                    state = state,
-                                    onSelectCategory = viewModel::selectCategory,
-                                    onRefresh = { viewModel.refreshFeed(isPullRefresh = true) },
-                                    onAnswerQuestion = viewModel::answerQuestion,
-                                    onToggleLike = viewModel::toggleLike,
-                                    onToggleComments = viewModel::toggleCommentSection,
-                                    onCommentDraftChange = viewModel::onCommentDraftChanged,
-                                    onSubmitComment = viewModel::submitComment,
-                                    onToggleFollowCreator = { q ->
-                                        viewModel.toggleFollowUser(q.userId, q.isFollowingCreator)
-                                    },
-                                    onOpenCreatorChat = viewModel::openDirectChat,
-                                    onDeleteQuestion = viewModel::deleteQuestion,
-                                    onLoadMore = viewModel::loadMoreQuestions,
-                                    onNavigateCreate = { viewModel.selectTab(MainTab.CREATE) },
-                                    onOpenSqlGuide = { viewModel.setSqlSetupDialogVisible(true) },
-                                )
-
-                                MainTab.EXPLORE -> ExploreScreen(
-                                    state = state,
-                                    onSearchQueryChange = viewModel::onSearchQueryChanged,
-                                    onAnswerQuestion = viewModel::answerQuestion,
-                                    onToggleLike = viewModel::toggleLike,
-                                    onToggleComments = viewModel::toggleCommentSection,
-                                    onCommentDraftChange = viewModel::onCommentDraftChanged,
-                                    onSubmitComment = viewModel::submitComment,
-                                    onToggleFollowCreator = { q ->
-                                        viewModel.toggleFollowUser(q.userId, q.isFollowingCreator)
-                                    },
-                                    onOpenCreatorChat = viewModel::openDirectChat,
-                                    onDeleteQuestion = viewModel::deleteQuestion,
-                                    onLoadMore = viewModel::loadMoreQuestions,
-                                )
-
-                                MainTab.CREATE -> CreateScreen(
-                                    state = state,
-                                    onQuestionChange = viewModel::onNewQuestionChanged,
-                                    onExplanationChange = viewModel::onNewExplanationChanged,
-                                    onOptionChange = viewModel::onNewOptionChanged,
-                                    onCorrectIndexChange = viewModel::onNewCorrectIndexChanged,
-                                    onCategoryChange = viewModel::onNewCategoryChanged,
-                                    onPublish = viewModel::publishQuestion,
-                                )
-
-                                MainTab.EARNINGS -> EarningsScreen(
-                                    state = state,
-                                    onUpiInputChange = viewModel::onUpiInputChanged,
-                                    onSubmitWithdrawal = viewModel::submitWithdrawalRequest,
-                                    onNavigateCreate = { viewModel.selectTab(MainTab.CREATE) },
-                                    onNavigateHome = { viewModel.selectTab(MainTab.HOME) },
-                                )
-
-                                MainTab.PROFILE -> ProfileScreen(
-                                    state = state,
-                                    onOpenConnections = viewModel::openConnections,
-                                    onOpenChat = viewModel::openChatInbox,
-                                    onOpenSettings = { viewModel.setSettingsVisible(true) },
-                                    onOpenSqlGuide = { viewModel.setSqlSetupDialogVisible(true) },
-                                    onLogout = viewModel::logOut,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (state.showChatScreen) {
-                ChatScreen(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { padding ->
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                SupportScreen(
                     state = state,
-                    onBackToInbox = viewModel::backFromChatThread,
-                    onClose = viewModel::closeChatScreen,
-                    onOpenCommunityChat = viewModel::openCommunityChat,
-                    onOpenDirectChat = viewModel::openDirectChat,
-                    onRefresh = viewModel::refreshChat,
-                    onDraftChange = viewModel::onChatDraftChange,
-                    onSendMessage = viewModel::sendChatMessage,
-                    onOpenSqlGuide = { viewModel.setSqlSetupDialogVisible(true) },
+                    onBack = viewModel::closeSupportScreen,
+                    onSubmitComplaint = viewModel::submitComplaint,
+                    onLoginClick = {
+                        viewModel.closeSupportScreen()
+                        viewModel.openAuthScreen()
+                    },
+                )
+            }
+        }
+        return
+    }
+
+    if (state.currentTab != MainTab.HOME) {
+        BackHandler { viewModel.selectTab(MainTab.HOME) }
+    }
+
+    val isAdmin = state.session?.role == UserRole.ADMIN
+    val lang = state.lang
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = state.currentTab == MainTab.HOME,
+                    onClick = { viewModel.selectTab(MainTab.HOME) },
+                    icon = {
+                        Icon(
+                            if (state.currentTab == MainTab.HOME) Icons.Filled.Home else Icons.Outlined.Home,
+                            contentDescription = AppStrings.navHome(lang),
+                        )
+                    },
+                    label = { Text(AppStrings.navHome(lang), maxLines = 1) },
+                    modifier = Modifier.testTag("nav_home"),
+                )
+                NavigationBarItem(
+                    selected = state.currentTab == MainTab.BOOKINGS,
+                    onClick = { viewModel.selectTab(MainTab.BOOKINGS) },
+                    icon = {
+                        Icon(
+                            if (state.currentTab == MainTab.BOOKINGS) Icons.Filled.EventNote else Icons.Outlined.EventNote,
+                            contentDescription = AppStrings.navBookings(lang),
+                        )
+                    },
+                    label = { Text(AppStrings.navBookings(lang), maxLines = 1) },
+                    modifier = Modifier.testTag("nav_bookings"),
+                )
+                NavigationBarItem(
+                    selected = state.currentTab == MainTab.PROVIDER,
+                    onClick = { viewModel.selectTab(MainTab.PROVIDER) },
+                    icon = {
+                        Icon(
+                            if (state.currentTab == MainTab.PROVIDER) Icons.Filled.Build else Icons.Outlined.Build,
+                            contentDescription = AppStrings.navProvider(lang),
+                        )
+                    },
+                    label = { Text(AppStrings.navProvider(lang), maxLines = 1) },
+                    modifier = Modifier.testTag("nav_provider"),
+                )
+                if (isAdmin) {
+                    NavigationBarItem(
+                        selected = state.currentTab == MainTab.ADMIN,
+                        onClick = { viewModel.selectTab(MainTab.ADMIN) },
+                        icon = {
+                            Icon(
+                                if (state.currentTab == MainTab.ADMIN) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings,
+                                contentDescription = AppStrings.navAdmin(lang),
+                            )
+                        },
+                        label = { Text(AppStrings.navAdmin(lang), maxLines = 1) },
+                        modifier = Modifier.testTag("nav_admin"),
+                    )
+                }
+                NavigationBarItem(
+                    selected = state.currentTab == MainTab.PROFILE,
+                    onClick = { viewModel.selectTab(MainTab.PROFILE) },
+                    icon = {
+                        Icon(
+                            if (state.currentTab == MainTab.PROFILE) Icons.Filled.Person else Icons.Outlined.Person,
+                            contentDescription = AppStrings.navProfile(lang),
+                        )
+                    },
+                    label = { Text(AppStrings.navProfile(lang), maxLines = 1) },
+                    modifier = Modifier.testTag("nav_profile"),
+                )
+            }
+        },
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            when (state.currentTab) {
+                MainTab.HOME -> HomeScreen(
+                    state = state,
+                    onToggleLang = viewModel::toggleLanguage,
+                    onOpenLocation = viewModel::openLocationSheet,
+                    onSearchChange = viewModel::setSearchQuery,
+                    onSelectCategoryFilter = viewModel::selectCategoryFilter,
+                    onBookCategory = { cat -> viewModel.openBookingSheet(cat) },
+                    onBookProvider = { prov, cat -> viewModel.openBookingSheet(cat, prov) },
+                    onJoinAsProvider = { viewModel.selectTab(MainTab.PROVIDER) },
+                    onRefresh = { viewModel.refreshAll(silent = false) },
+                    onOpenDbSetup = { viewModel.setShowDbSetupDialog(true) },
+                )
+
+                MainTab.BOOKINGS -> BookingsScreen(
+                    state = state,
+                    onLoginClick = { viewModel.openAuthScreen() },
+                    onRefresh = { viewModel.refreshAll(silent = false) },
+                    onCancelBooking = { id, reason ->
+                        viewModel.updateBookingStatus(id, BookingStatus.CANCELLED, cancelReason = reason)
+                    },
+                    onMarkPaid = { id ->
+                        val booking = state.bookings.firstOrNull { it.id == id }
+                        viewModel.updateBookingStatus(
+                            id,
+                            booking?.status ?: BookingStatus.PENDING,
+                            paymentStatus = "paid",
+                        )
+                    },
+                    onSubmitReview = viewModel::submitReview,
+                    onOpenSupport = viewModel::openSupportScreen,
+                )
+
+                MainTab.PROVIDER -> ProviderDashboardScreen(
+                    state = state,
+                    onLoginClick = { viewModel.openAuthScreen() },
+                    onRefresh = { viewModel.refreshAll(silent = false) },
+                    onOpenLocation = viewModel::openLocationSheet,
+                    onUploadImage = { uri, kind, cb -> viewModel.uploadPickerImage(context, uri, kind, cb) },
+                    onSaveProvider = viewModel::registerProvider,
+                    onToggleAvailability = viewModel::toggleAvailability,
+                    onUpdateJobStatus = { id, status, assign ->
+                        viewModel.updateBookingStatus(id, status, assignToMe = assign)
+                    },
+                )
+
+                MainTab.ADMIN -> AdminPanelScreen(
+                    state = state,
+                    onRefresh = { viewModel.refreshAll(silent = false) },
+                    onClaimFirstAdmin = viewModel::claimFirstAdmin,
+                    onVerifyProvider = viewModel::adminVerifyProvider,
+                    onUpdateBooking = { id, status, reason ->
+                        viewModel.updateBookingStatus(id, status, cancelReason = reason)
+                    },
+                    onAddCategory = viewModel::adminAddCategory,
+                    onUpdateCategory = viewModel::adminUpdateCategory,
+                    onAddLocation = viewModel::adminAddLocation,
+                    onAddCoupon = viewModel::adminAddCoupon,
+                    onToggleCoupon = viewModel::adminToggleCoupon,
+                    onUpdateSettings = viewModel::adminUpdateSettings,
+                    onResolveComplaint = viewModel::adminResolveComplaint,
+                )
+
+                MainTab.PROFILE -> ProfileScreen(
+                    state = state,
+                    onLoginClick = { viewModel.openAuthScreen() },
+                    onToggleLang = viewModel::toggleLanguage,
+                    onThemeChange = viewModel::setThemePreference,
+                    onOpenLocation = viewModel::openLocationSheet,
+                    onOpenSupport = viewModel::openSupportScreen,
+                    onOpenDbSetup = { viewModel.setShowDbSetupDialog(true) },
+                    onClaimFirstAdmin = viewModel::claimFirstAdmin,
+                    onOpenAdmin = { viewModel.selectTab(MainTab.ADMIN) },
+                    onLogout = viewModel::logout,
                 )
             }
         }
     }
 
-    if (state.showNotificationsSheet) {
-        NotificationsSheet(
-            state = state,
-            onDismiss = { viewModel.setNotificationsVisible(false) },
+    if (state.showLocationSheet) {
+        LocationSelectorSheet(
+            lang = state.lang,
+            initialLocation = state.activeLocation,
+            directoryLocations = state.locations,
+            onDetectGps = { cb -> viewModel.detectGpsLocation(context, cb) },
+            onSave = viewModel::saveUserLocation,
+            onDismiss = viewModel::closeLocationSheet,
         )
     }
 
-    if (state.showSettingsSheet) {
-        SettingsSheet(
-            state = state,
-            onDismiss = { viewModel.setSettingsVisible(false) },
-            onSaveProfile = viewModel::updateProfile,
-            onThemePreferenceChange = viewModel::setThemePreference,
-        )
-    }
-
-    if (state.showConnectionsSheet) {
-        ConnectionsSheet(
-            state = state,
-            onSelectTab = viewModel::selectConnectionsTab,
-            onToggleFollow = { user ->
-                viewModel.toggleFollowUser(user.userId, user.amIFollowing)
+    val targetCategory = state.bookingTargetCategory
+    val activeSession = state.session
+    if (targetCategory != null && activeSession != null) {
+        BookingBottomSheet(
+            lang = state.lang,
+            session = activeSession,
+            category = targetCategory,
+            provider = state.bookingTargetProvider,
+            activeLocation = state.activeLocation,
+            coupons = state.coupons,
+            settings = state.settings,
+            isBusy = state.isBusy,
+            onOpenLocation = viewModel::openLocationSheet,
+            onConfirm = { bookingType, date, time, coupon, paymentMethod, name, phone, loc, notes ->
+                viewModel.createBooking(
+                    category = targetCategory,
+                    provider = state.bookingTargetProvider,
+                    bookingType = bookingType,
+                    scheduledDate = date,
+                    scheduledTime = time,
+                    coupon = coupon,
+                    paymentMethod = paymentMethod,
+                    customerName = name,
+                    customerPhone = phone,
+                    location = loc,
+                    notes = notes,
+                )
             },
-            onStartChat = { user ->
-                viewModel.openDirectChat(user.userId)
-            },
-            onDismiss = viewModel::closeConnections,
+            onDismiss = viewModel::closeBookingSheet,
         )
     }
 
-    if (state.showSqlSetupDialog) {
-        SqlSetupDialog(
+    if (state.showDbSetupDialog) {
+        DbSetupGuideDialog(
+            lang = state.lang,
             isConfigured = state.isSupabaseConfigured,
-            onDismiss = { viewModel.setSqlSetupDialogVisible(false) },
+            onDismiss = { viewModel.setShowDbSetupDialog(false) },
         )
     }
 }
 
 @Composable
-private fun QuestionTubeTopBar(
-    displayName: String,
-    onRefresh: () -> Unit,
-    onOpenChat: () -> Unit,
-    onOpenNotifications: () -> Unit,
-    onOpenProfile: () -> Unit,
+private fun DbSetupGuideDialog(
+    lang: AppLang,
+    isConfigured: Boolean,
+    onDismiss: () -> Unit,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) {
-                                append("Question")
-                            }
-                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                                append("Tube")
-                            }
-                        },
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.tagline),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    IconButton(
-                        onClick = onRefresh,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("topbar_refresh_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = "Refresh QuestionTube feed",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onOpenChat,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("topbar_chat_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ChatBubbleOutline,
-                            contentDescription = "QuestionTube Chat",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onOpenNotifications,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("topbar_notifications_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Notifications,
-                            contentDescription = "Activity notifications",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(2.dp))
-
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onOpenProfile)
-                            .testTag("topbar_avatar_button"),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = displayName.firstOrNull()?.uppercase() ?: "Q",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(AppStrings.t(lang, "GharSeva Database Setup", "घरसेवा डेटाबेस सेटअप")) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = if (isConfigured) {
+                        "Supabase keys detected from Secrets / BuildConfig."
+                    } else {
+                        "Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets panel."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "1. Open your Supabase project -> SQL Editor.\n" +
+                        "2. Paste and run the complete file:\n   supabase/gharseva_schema.sql\n" +
+                        "   (This removes old QuestionTube tables, creates all GharSeva India tables, seeds 22+ home services, coupons, All-India rural/kasba/town/metro hubs, RLS security rules, triggers, and the gharseva-media photo bucket.)\n\n" +
+                        "3. In Supabase Auth -> Providers -> Email, turn OFF 'Confirm email' for instant mobile number registration.\n\n" +
+                        "4. Sign up once in the app, open Profile, and tap 'Activate Super Admin' (locks automatically after first setup).",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        }
-    }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text("OK") }
+        },
+    )
 }

@@ -1,28 +1,11 @@
 <resources>
-    <string name="app_name">QuestionTube</string>
-    <string name="tagline">Ask. Answer. Earn.</string>
+    <string name="app_name">GharSeva India</string>
+    <string name="tagline">Har Ghar, Har Gaon, Bharosemand Seva</string>
     <string name="nav_home">Home</string>
-    <string name="nav_explore">Explore</string>
-    <string name="nav_create">Create</string>
-    <string name="nav_earnings">Earnings</string>
+    <string name="nav_bookings">Bookings</string>
+    <string name="nav_provider">Provider</string>
+    <string name="nav_admin">Admin</string>
     <string name="nav_profile">Profile</string>
-    <string name="auth_welcome_back">Welcome back</string>
-    <string name="auth_create_account">Create your account</string>
-    <string name="auth_username_label">Username</string>
-    <string name="auth_password_label">Password</string>
-    <string name="auth_confirm_password_label">Confirm password</string>
-    <string name="auth_sign_in">Log In</string>
-    <string name="auth_sign_up">Create Account</string>
-    <string name="hero_title">Your daily dose of knowledge</string>
-    <string name="hero_subtitle">Answer community quizzes, publish your own questions, and grow your creator earnings.</string>
-    <string name="create_title">Create a question</string>
-    <string name="create_subtitle">Share your knowledge with the QuestionTube community.</string>
-    <string name="publish_question">Publish Question</string>
-    <string name="explore_title">Explore</string>
-    <string name="explore_subtitle">Discover trending questions across every topic.</string>
-    <string name="earnings_title">My Earnings</string>
-    <string name="earnings_subtitle">Real-time creator and solver reward breakdown.</string>
-    <string name="notifications_title">Activity</string>
-    <string name="notifications_subtitle">Recent milestones and community updates.</string>
+    <string name="search_services_hint">Search electrician, plumber, AC...</string>
     <string name="supabase_setup_title">Database Setup</string>
 </resources>

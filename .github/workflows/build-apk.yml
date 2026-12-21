@@ -1,4 +1,4 @@
-name: Build QuestionTube APK
+name: Build GharSeva India APK
 
 on:
   workflow_dispatch:
@@ -39,8 +39,6 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          ADSTERRA_BANNER_KEY: ${{ secrets.ADSTERRA_BANNER_KEY }}
-          ADSTERRA_SCRIPT_HOST: ${{ secrets.ADSTERRA_SCRIPT_HOST }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
             echo "::error::Missing GitHub Secrets! Add SUPABASE_URL and SUPABASE_ANON_KEY in Repo Settings -> Secrets and variables -> Actions."
@@ -49,8 +47,6 @@ jobs:
           {
             echo "SUPABASE_URL=$SUPABASE_URL"
             echo "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
-            echo "ADSTERRA_BANNER_KEY=${ADSTERRA_BANNER_KEY:-YOUR_ADSTERRA_BANNER_KEY}"
-            echo "ADSTERRA_SCRIPT_HOST=${ADSTERRA_SCRIPT_HOST:-www.highperformanceformat.com}"
           } > .env
 
       - name: Build Debug APK
@@ -58,14 +54,14 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleDebug
 
-      - name: Prepare QuestionTube.apk
-        run: cp app/build/outputs/apk/debug/app-debug.apk QuestionTube.apk
+      - name: Prepare GharSevaIndia.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk GharSevaIndia.apk
 
-      - name: Upload QuestionTube APK Artifact
+      - name: Upload GharSeva India APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: QuestionTube-APK
-          path: QuestionTube.apk
+          name: GharSevaIndia-APK
+          path: GharSevaIndia.apk
           retention-days: 30
 
       - name: Publish Direct APK to GitHub Releases
@@ -73,11 +69,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest QuestionTube.apk --clobber
+            gh release upload latest GharSevaIndia.apk --clobber
           else
-            gh release create latest QuestionTube.apk \
+            gh release create latest GharSevaIndia.apk \
               --target "${{ github.sha }}" \
-              --title "QuestionTube Latest APK" \
-              --notes "Direct 1-click download for QuestionTube Android APK."
+              --title "GharSeva India Latest APK" \
+              --notes "Direct 1-click download for GharSeva India Android APK."
           fi
-

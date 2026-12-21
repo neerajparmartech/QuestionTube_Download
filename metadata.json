@@ -1,6 +1,6 @@
 {
-  "name": "QuestionTube",
-  "description": "Ask, answer, and earn rewards with community-powered quizzes backed by Supabase.",
+  "name": "GharSeva India",
+  "description": "All-India home services marketplace connecting customers in villages, towns, and cities with trusted local service professionals.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

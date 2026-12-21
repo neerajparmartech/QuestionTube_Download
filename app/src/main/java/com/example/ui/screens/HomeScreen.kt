@@ -12,32 +12,42 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Quiz
-import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,352 +55,516 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.R
-import com.example.domain.model.QuestionItem
-import com.example.ui.components.AdsterraBannerCard
-import com.example.ui.components.QuestionCard
-import com.example.ui.viewmodel.FeedUiState
-import com.example.ui.viewmodel.QuestionTubeUiState
+import com.example.domain.model.AppLang
+import com.example.domain.model.CouponItem
+import com.example.domain.model.ServiceCategory
+import com.example.domain.model.ServiceProvider
+import com.example.ui.components.LanguageToggleChip
+import com.example.ui.components.categoryIconFor
+import com.example.ui.components.formatInr
+import com.example.ui.components.launchDialer
+import com.example.ui.components.launchWhatsApp
+import com.example.ui.i18n.AppStrings
+import com.example.ui.theme.BrandAmberWarning
+import com.example.ui.theme.BrandBluePrimary
+import com.example.ui.theme.BrandBlueVibrant
+import com.example.ui.theme.BrandGreenContainer
+import com.example.ui.theme.BrandGreenSuccess
+import com.example.ui.theme.BrandOrangeAccent
+import com.example.ui.theme.BrandOrangeContainer
+import com.example.ui.theme.BrandOrangeDeep
+import com.example.ui.viewmodel.GharSevaUiState
 
-private val FEED_CATEGORIES = listOf("All", "Science", "Technology", "Geography", "History", "General")
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    state: QuestionTubeUiState,
-    onSelectCategory: (String) -> Unit,
+    state: GharSevaUiState,
+    onToggleLang: () -> Unit,
+    onOpenLocation: () -> Unit,
+    onSearchChange: (String) -> Unit,
+    onSelectCategoryFilter: (String?) -> Unit,
+    onBookCategory: (ServiceCategory) -> Unit,
+    onBookProvider: (ServiceProvider, ServiceCategory) -> Unit,
+    onJoinAsProvider: () -> Unit,
     onRefresh: () -> Unit,
-    onAnswerQuestion: (QuestionItem, Int) -> Unit,
-    onToggleLike: (QuestionItem) -> Unit,
-    onToggleComments: (String) -> Unit,
-    onCommentDraftChange: (String, String) -> Unit,
-    onSubmitComment: (String) -> Unit,
-    onToggleFollowCreator: (QuestionItem) -> Unit,
-    onOpenCreatorChat: (String) -> Unit,
-    onDeleteQuestion: (String) -> Unit,
-    onLoadMore: () -> Unit,
-    onNavigateCreate: () -> Unit,
-    onOpenSqlGuide: () -> Unit,
-    modifier: Modifier = Modifier,
+    onOpenDbSetup: () -> Unit,
 ) {
-    PullToRefreshBox(
-        isRefreshing = state.isRefreshing,
-        onRefresh = onRefresh,
-        modifier = modifier.fillMaxSize(),
+    val context = LocalContext.current
+    val lang = state.lang
+    val locationLabel = state.activeLocation.shortDisplay.ifBlank {
+        AppStrings.t(lang, "Select Village / Town / City", "अपना गाँव / कस्बा / शहर चुनें")
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // Welcome Hero Banner
-            item(key = "hero_banner") {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
+        // Blue gradient Marketplace Header with Location + Language + Search
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(BrandBluePrimary, BrandBlueVibrant)))
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(152.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_hero_knowledge_1796374562541),
-                            contentDescription = "Daily knowledge banner",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            Color(0xDF1B1650),
-                                            Color(0xA62F2787),
-                                        ),
-                                    ),
-                                )
-                                .padding(18.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.hero_title),
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = Color.White,
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = stringResource(R.string.hero_subtitle),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color(0xFFE6E3FF),
-                                    )
-                                }
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    HeroStatPill(label = "${state.myAnsweredCount} solved")
-                                    HeroStatPill(label = "${state.myCorrectCount} correct")
-                                    HeroStatPill(label = "${state.myPublishedCount} created")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Category Filter Chips
-            item(key = "category_chips") {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    items(FEED_CATEGORIES) { category ->
-                        val selected = state.selectedCategory == category
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onSelectCategory(category) },
-                            label = {
-                                Text(
-                                    text = category,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            },
-                            shape = CircleShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                labelColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = MaterialTheme.colorScheme.outline,
-                            ),
-                            modifier = Modifier.testTag("category_chip_$category"),
-                        )
-                    }
-                }
-            }
-
-            // Feed States
-            when (val feed = state.feedState) {
-                FeedUiState.Loading -> {
-                    item(key = "feed_loading") {
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Text(
-                                    text = "Loading QuestionTube feed...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                is FeedUiState.Error -> {
-                    item(key = "feed_error") {
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CloudOff,
-                                    contentDescription = "QuestionTube connection issue",
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(32.dp),
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "Could not load QuestionTube feed",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = feed.message,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Button(onClick = onRefresh) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Refresh,
-                                            contentDescription = "Retry",
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Retry")
-                                    }
-                                    OutlinedButton(onClick = onOpenSqlGuide) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Storage,
-                                            contentDescription = "SQL Schema",
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("SQL Schema")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                is FeedUiState.Ready -> Unit
-            }
-
-            val visibleQuestions = state.filteredHomeQuestions
-            if (state.feedState is FeedUiState.Ready && visibleQuestions.isEmpty()) {
-                item(key = "empty_feed") {
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onOpenLocation,
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("home_location_button"),
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(end = 8.dp),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                    .size(36.dp)
+                                    .background(BrandOrangeAccent, CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Quiz,
-                                    contentDescription = "No questions yet",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    Icons.Filled.LocationOn,
+                                    contentDescription = "Location",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = if (state.selectedCategory == "All") {
-                                    "No questions on QuestionTube yet"
-                                } else {
-                                    "No questions in ${state.selectedCategory}"
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Be the first to publish a question and start earning creator rewards!",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Button(onClick = onNavigateCreate) {
-                                Icon(
-                                    imageVector = Icons.Filled.Add,
-                                    contentDescription = "Create question",
-                                    modifier = Modifier.size(18.dp),
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "GharSeva India",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Icon(
+                                        Icons.Filled.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Text(
+                                    text = locationLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Create Question")
+                            }
+                        }
+                    }
+                    LanguageToggleChip(lang = lang, onToggle = onToggleLang)
+                }
+
+                // Search Bar
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = {
+                        Text(
+                            AppStrings.searchHint(lang),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = BrandBluePrimary) },
+                    trailingIcon = {
+                        if (state.searchQuery.isNotBlank()) {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                        focusedBorderColor = BrandOrangeAccent,
+                        unfocusedBorderColor = Color.Transparent,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_search_input"),
+                )
+            }
+        }
+
+        // Database setup banner if tables not created yet
+        if (!state.isSupabaseConfigured || (!state.errorMessage.isNullOrBlank() && state.categories.isEmpty())) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = BrandOrangeContainer),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = AppStrings.t(lang, "Supabase Setup Needed", "सुपबेस डेटाबेस सेटअप"),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = BrandOrangeDeep,
+                        )
+                        Text(
+                            text = state.errorMessage
+                                ?: AppStrings.t(
+                                    lang,
+                                    "Run supabase/gharseva_schema.sql in Supabase SQL Editor to remove QuestionTube data and activate GharSeva India.",
+                                    "Supabase SQL Editor में supabase/gharseva_schema.sql चलाएं।",
+                                ),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = onOpenDbSetup,
+                                colors = ButtonDefaults.buttonColors(containerColor = BrandOrangeDeep),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(AppStrings.t(lang, "View SQL Instructions", "सेटअप देखें"))
+                            }
+                            OutlinedButton(onClick = onRefresh, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(AppStrings.t(lang, "Retry", "फिर कोशिश करें"))
                             }
                         }
                     }
                 }
             }
+        }
 
-            itemsIndexed(
-                items = visibleQuestions,
-                key = { _, item -> item.id },
-            ) { index, question ->
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    QuestionCard(
-                        question = question,
-                        isCommentsExpanded = state.expandedCommentQuestionId == question.id,
-                        commentDraft = state.commentDrafts[question.id].orEmpty(),
-                        isLikePending = state.pendingLikeIds.contains(question.id),
-                        isCommentPending = state.pendingCommentIds.contains(question.id),
-                        isFollowPending = state.pendingFollowUserIds.contains(question.userId),
-                        onSelectOption = { idx -> onAnswerQuestion(question, idx) },
-                        onToggleLike = { onToggleLike(question) },
-                        onToggleComments = { onToggleComments(question.id) },
-                        onCommentDraftChange = { text -> onCommentDraftChange(question.id, text) },
-                        onSubmitComment = { onSubmitComment(question.id) },
-                        onToggleFollowCreator = if (!question.isOwner && question.userId.isNotBlank()) {
-                            { onToggleFollowCreator(question) }
-                        } else {
-                            null
-                        },
-                        onMessageCreator = if (!question.isOwner && question.userId.isNotBlank()) {
-                            { onOpenCreatorChat(question.userId) }
-                        } else {
-                            null
-                        },
-                        onDeleteQuestion = if (question.isOwner) {
-                            { onDeleteQuestion(question.id) }
-                        } else {
-                            null
-                        },
-                    )
-                    if (index < visibleQuestions.lastIndex) {
-                        AdsterraBannerCard()
+        // Hero Banner
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .height(172.dp)
+                    .clip(RoundedCornerShape(22.dp)),
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_gharseva_hero_1797845669794),
+                    contentDescription = "Trusted home services across India",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xE00A355C),
+                                    Color(0x990A355C),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        ),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Surface(
+                        color = BrandOrangeAccent,
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            text = AppStrings.freeBookingBadge(lang),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = AppStrings.t(
+                                lang,
+                                "Har Gaon, Har Shahar\nGhar Baithe Seva",
+                                "हर गाँव, हर शहर\nघर बैठे भरोसेमंद सेवा",
+                            ),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = AppStrings.t(
+                                lang,
+                                "22+ services • Local verified professionals",
+                                "22+ सेवाएँ • आपके पास सत्यापित कारीगर",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.9f),
+                        )
                     }
                 }
             }
+        }
 
-            if (state.feedState is FeedUiState.Ready && state.hasMoreQuestions) {
-                item(key = "home_load_more") {
-                    OutlinedButton(
-                        onClick = onLoadMore,
-                        enabled = !state.isLoadingMore,
-                        shape = RoundedCornerShape(12.dp),
+        // Featured Service Showcase Cards
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FeaturedVisualCard(
+                    imageRes = R.drawable.img_gharseva_ac_elec_1797845672959,
+                    title = AppStrings.t(lang, "AC & Electrical", "एसी और बिजली"),
+                    subtitle = AppStrings.t(lang, "From ₹149", "₹149 से शुरू"),
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        state.activeCategories.firstOrNull { it.slug == "ac_repair" || it.slug == "electrician" }
+                            ?.let(onBookCategory)
+                    },
+                )
+                FeaturedVisualCard(
+                    imageRes = R.drawable.img_gharseva_cleaning_1797845671366,
+                    title = AppStrings.t(lang, "Deep Cleaning", "डीप क्लीनिंग"),
+                    subtitle = AppStrings.t(lang, "From ₹299", "₹299 से शुरू"),
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        state.activeCategories.firstOrNull { it.slug == "home_cleaning" || it.slug == "deep_cleaning" }
+                            ?.let(onBookCategory)
+                    },
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+
+        // Active Coupons Carousel
+        val activeCoupons = state.coupons.filter { it.isActive }
+        if (activeCoupons.isNotEmpty()) {
+            item {
+                Text(
+                    text = AppStrings.activeOffers(lang),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(activeCoupons, key = { it.id }) { coupon ->
+                        CouponCard(coupon = coupon, lang = lang)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+
+        // All 22+ Service Categories Header
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${AppStrings.popularServices(lang)} (${state.filteredCategories.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                if (state.selectedCategoryFilter != null) {
+                    Text(
+                        text = AppStrings.t(lang, "All", "सभी"),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+
+        if (state.isLoading && state.categories.isEmpty()) {
+            item {
+                Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        } else {
+            // Render clean 2-column category grid inside LazyColumn
+            val rows = state.filteredCategories.chunked(2)
+            items(rows) { pair ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    pair.forEach { cat ->
+                        ServiceCategoryCard(
+                            category = cat,
+                            lang = lang,
+                            selected = state.selectedCategoryFilter == cat.slug,
+                            onSelect = { onSelectCategoryFilter(if (state.selectedCategoryFilter == cat.slug) null else cat.slug) },
+                            onBook = { onBookCategory(cat) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (pair.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        // Nearby Verified Providers Section
+        item {
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = AppStrings.nearbyProviders(lang),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                if (state.selectedCategoryFilter != null) {
+                    FilterChip(
+                        selected = true,
+                        onClick = { onSelectCategoryFilter(null) },
+                        label = { Text(AppStrings.t(lang, "Clear", "हटाएं")) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+        }
+
+        val providers = state.nearbyApprovedProviders
+        if (providers.isEmpty()) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.Build,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Text(
+                            text = AppStrings.t(
+                                lang,
+                                "No verified providers in this filter yet — you can still book and we'll notify local pros!",
+                                "अभी इस क्षेत्र में कोई सत्यापित कारीगर नहीं दिखा — आप फिर भी बुकिंग कर सकते हैं!",
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        } else {
+            items(providers.take(15), key = { it.id }) { provider ->
+                val isLocal = state.activeLocation.state.isNotBlank() && provider.servesLocation(state.activeLocation)
+                val firstCat = state.activeCategories.firstOrNull { it.slug in provider.categories }
+                    ?: state.activeCategories.firstOrNull()
+                ProviderMarketplaceCard(
+                    provider = provider,
+                    isLocalMatch = isLocal,
+                    lang = lang,
+                    categories = state.activeCategories,
+                    onCall = { launchDialer(context, provider.phone) },
+                    onWhatsApp = {
+                        launchWhatsApp(
+                            context,
+                            provider.whatsapp.ifBlank { provider.phone },
+                            "Namaste ${provider.ownerName}, mujhe GharSeva India par service chahiye.",
+                        )
+                    },
+                    onBook = { if (firstCat != null) onBookProvider(provider, firstCat) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+        }
+
+        // Join as Service Provider Callout
+        item {
+            Spacer(Modifier.height(14.dp))
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_gharseva_provider_join_1797845670826),
+                        contentDescription = "Join GharSeva India as service professional",
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("home_load_more_button"),
+                            .height(140.dp)
+                            .clip(RoundedCornerShape(16.dp)),
+                    )
+                    Text(
+                        text = AppStrings.t(
+                            lang,
+                            "Are you a skilled technician or worker?",
+                            "क्या आप बिजली मिस्त्री, प्लंबर या कारीगर हैं?",
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = AppStrings.t(
+                            lang,
+                            "Register free from any village, kasba or city. Zero subscription fee!",
+                            "किसी भी गाँव, कस्बे या शहर से मुफ़्त जुड़ें। कोई सब्सक्रिप्शन शुल्क नहीं!",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = onJoinAsProvider,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("home_join_provider_button"),
                     ) {
-                        if (state.isLoadingMore) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Loading more questions...")
-                        } else {
-                            Text("Load More Questions (${state.allQuestions.size} loaded)")
-                        }
+                        Text(AppStrings.t(lang, "Register as Service Provider (Free)", "कारीगर के रूप में मुफ़्त जुड़ें"))
                     }
                 }
             }
@@ -399,16 +573,300 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HeroStatPill(label: String) {
+private fun FeaturedVisualCard(
+    imageRes: Int,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Surface(
-        shape = RoundedCornerShape(50),
-        color = Color.White.copy(alpha = 0.18f),
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        tonalElevation = 2.dp,
+        modifier = modifier.height(112.dp),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = imageRes),
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC092642)))),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(10.dp),
+            ) {
+                Text(title, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(subtitle, color = BrandOrangeContainer, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CouponCard(coupon: CouponItem, lang: AppLang) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = BrandOrangeContainer,
+        border = BorderStroke(1.dp, BrandOrangeAccent.copy(alpha = 0.45f)),
+        modifier = Modifier.width(240.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Filled.LocalOffer,
+                contentDescription = null,
+                tint = BrandOrangeDeep,
+                modifier = Modifier.size(26.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = coupon.code,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BrandOrangeDeep,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = coupon.localizedTitle(lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceCategoryCard(
+    category: ServiceCategory,
+    lang: AppLang,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onBook: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onBook,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) BrandOrangeAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = modifier.testTag("category_card_${category.slug}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = categoryIconFor(category.iconKey),
+                        contentDescription = category.nameEn,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(9.dp),
+                    )
+                }
+                Text(
+                    text = formatInr(category.basePriceInr),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = BrandOrangeDeep,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                text = category.localizedName(lang),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = category.localizedDesc(lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = AppStrings.bookNow(lang),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+                Surface(
+                    onClick = onSelect,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(
+                            text = if (selected) "✓" else AppStrings.t(lang, "Pros", "कारीगर"),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProviderMarketplaceCard(
+    provider: ServiceProvider,
+    isLocalMatch: Boolean,
+    lang: AppLang,
+    categories: List<ServiceCategory>,
+    onCall: () -> Unit,
+    onWhatsApp: () -> Unit,
+    onBook: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (provider.photoUrl.startsWith("http")) {
+                    AsyncImage(
+                        model = provider.photoUrl,
+                        contentDescription = provider.businessName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = provider.businessName.take(1).uppercase(),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = provider.businessName,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Icon(
+                            Icons.Filled.Verified,
+                            contentDescription = "Verified",
+                            tint = BrandGreenSuccess,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = "${provider.cityOrVillage}, ${provider.district} • ${provider.pincode}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Star, contentDescription = null, tint = BrandAmberWarning, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text = if (provider.ratingsCount > 0) "${provider.ratingAvg} (${provider.ratingsCount})" else "New",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        if (isLocalMatch) {
+                            Box(
+                                modifier = Modifier
+                                    .background(BrandGreenContainer, RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = AppStrings.t(lang, "Nearby", "पास में"),
+                                    color = BrandGreenSuccess,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            val catLabels = provider.categories.take(3).map { slug ->
+                categories.firstOrNull { it.slug == slug }?.localizedName(lang) ?: slug
+            }
+            if (catLabels.isNotEmpty()) {
+                Text(
+                    text = catLabels.joinToString(" • "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = onCall,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(AppStrings.call(lang), maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onWhatsApp,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Filled.Chat, contentDescription = null, tint = BrandGreenSuccess, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(AppStrings.whatsapp(lang), maxLines = 1)
+                }
+                Button(
+                    onClick = onBook,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Text(AppStrings.t(lang, "Book", "बुक"), maxLines = 1)
+                }
+            }
+        }
     }
 }

@@ -6,7 +6,10 @@ import com.squareup.moshi.JsonReader
 import com.squareup.moshi.JsonWriter
 import com.squareup.moshi.Moshi
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
@@ -38,18 +41,18 @@ object SupabaseClient {
         val original = chain.request()
         val requestBuilder = original.newBuilder()
             .header("apikey", SupabaseConfig.anonKey)
-            .header("Content-Type", "application/json")
             .header("Accept", "application/json")
 
-        // Only send anonKey as Bearer token if it's a legacy JWT (eyJ...).
-        // New sb_publishable_... keys must only be sent in the apikey header.
+        if (original.header("Content-Type") == null) {
+            requestBuilder.header("Content-Type", "application/json")
+        }
         if (original.header("Authorization") == null && SupabaseConfig.isJwtAnonKey) {
             requestBuilder.header("Authorization", "Bearer ${SupabaseConfig.anonKey}")
         }
         chain.proceed(requestBuilder.build())
     }
 
-    private val okHttpClient: OkHttpClient by lazy {
+    val okHttpClient: OkHttpClient by lazy {
         val logging = HttpLoggingInterceptor().apply {
             redactHeader("apikey")
             redactHeader("Authorization")
@@ -64,8 +67,8 @@ object SupabaseClient {
             .addInterceptor(supabaseHeadersInterceptor)
             .addInterceptor(logging)
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
             .build()
     }
 
@@ -76,6 +79,34 @@ object SupabaseClient {
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
             .create(SupabaseApi::class.java)
+    }
+
+    /**
+     * Uploads raw image bytes (from zero-permission Android Photo Picker) to Supabase Storage.
+     * Returns the public object URL if upload succeeds.
+     */
+    fun uploadMediaBytes(
+        accessToken: String,
+        objectPath: String,
+        bytes: ByteArray,
+        mimeType: String = "image/jpeg",
+    ): Result<String> = runCatching {
+        val cleanBase = SupabaseConfig.baseUrl.trimEnd('/')
+        val url = "$cleanBase/storage/v1/object/${SupabaseConfig.STORAGE_BUCKET}/$objectPath"
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $accessToken")
+            .header("x-upsert", "true")
+            .header("Content-Type", mimeType)
+            .post(bytes.toRequestBody(mimeType.toMediaType()))
+            .build()
+        okHttpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                val msg = parseErrorMessage(response.body?.string(), "Upload failed (${response.code})")
+                throw IllegalStateException(msg)
+            }
+        }
+        "$cleanBase/storage/v1/object/public/${SupabaseConfig.STORAGE_BUCKET}/$objectPath"
     }
 
     fun parseErrorMessage(rawBody: String?, fallback: String): String {

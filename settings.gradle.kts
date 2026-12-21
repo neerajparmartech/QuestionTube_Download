@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "QuestionTube"
+rootProject.name = "GharSeva India"
 
 include(":app")
